@@ -1,0 +1,139 @@
+/* Global design tokens and resets for Mboka Admin */
+:root {
+  --color-bg: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-border: #e3e8ef;
+  --color-text: #1f2937;
+  --color-muted: #64748b;
+  --color-primary-hover: #1d4ed8;
+  --color-primary: #2563eb;
+  --color-primary-accent: #7c3aed;
+  --color-danger: #dc2626;
+  --color-warn: #f59e0b;
+  --color-success: #16a34a;
+  --color-info: #0ea5e9;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.08);
+  --shadow-md: 0 4px 12px -2px rgba(0,0,0,0.08);
+  --gradient-primary: linear-gradient(135deg,var(--color-primary),var(--color-primary-accent));
+  --font-stack: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-stack);
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 { font-weight: 600; margin: 0; color: var(--color-text); }
+p { margin: 0 0 1rem; line-height: 1.5; }
+a { color: var(--color-primary); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+button { font-family: inherit; }
+
+/* Scrollbar refinement (WebKit) */
+*::-webkit-scrollbar { width: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: #d1d9e6; border-radius: 20px; }
+*::-webkit-scrollbar-thumb:hover { background: #b8c2d3; }
+
+/* Utility classes */
+.text-muted { color: var(--color-muted); }
+.flex { display: flex; }
+.flex-center { display: flex; align-items: center; justify-content: center; }
+.grid { display: grid; }
+.w-full { width: 100%; }
+.hidden { display: none !important; }
+
+/* Base table styling (shared) */
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 12px 14px; border-bottom: 1px solid var(--color-border); text-align: left; }
+thead th { background: #f1f5f9; font-weight: 600; font-size: 12px; letter-spacing: .5px; text-transform: uppercase; color: var(--color-muted); }
+tbody tr:hover { background: #f9fbfd; }
+
+/* Status badges */
+.status-badge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: 999px;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+.status-pending { background:#fff3cd; color:#b45309; }
+.status-shipped { background:#e0f2fe; color:#0369a1; }
+.status-delivered { background:#dcfce7; color:#166534; }
+.status-cancelled { background:#fee2e2; color:#b91c1c; }
+
+/* Card panel */
+.panel {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+
+.panel-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.panel-header h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-body {
+  padding: 1.25rem;
+}
+
+.panel-body.scroll-x {
+  overflow-x: auto;
+}
+
+/* Button Styles */
+.btn-primary { padding: 0.625rem 1rem; background: var(--color-primary); color: white; border: none; border-radius: var(--radius-sm); font-weight: 500; cursor: pointer; transition: background-color 0.2s; }
+.btn-primary:hover { background: var(--color-primary-hover); }
+
+/* Accessible focus */
+:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+
+/* Dark mode (optional future) placeholder */
+@media (prefers-color-scheme: dark) {
+  :root { --color-bg: #111827; --color-surface:#1f2937; --color-border:#334155; --color-text:#f1f5f9; }
+  thead th { background:#1e293b; }
+  tbody tr:hover { background:#1e293b; }
+}
+
+/* List styles from dashboard */
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-text);
+}
+.list-item .tag {
+  font-size: 0.75rem; font-weight: 500; background-color: #eef2ff; color: #4f46e5; padding: 2px 8px; border-radius: 999px;
+}
