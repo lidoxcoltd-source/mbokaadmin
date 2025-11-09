@@ -1,0 +1,59 @@
+/* Layout.css */
+
+.app-shell {
+  display: flex;
+  background-color: var(--color-bg);
+  min-height: 100vh;
+}
+
+.main-area {
+  flex-grow: 1;
+  padding-left: 252px; /* Default sidebar width */
+  transition: padding-left 0.25s ease;
+}
+
+.app-shell.collapsed .main-area {
+  padding-left: 80px; /* Collapsed sidebar width */
+}
+
+.main-header {
+  display: none; /* Hidden on desktop */
+  background: var(--color-surface);
+  padding: 0 1rem;
+  height: 60px;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mobile-menu-btn {
+  background: none;
+  border: none;
+  color: var(--color-text);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.content-outlet {
+  padding: 0; /* Pages themselves will have padding */
+}
+
+.mobile-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 99;
+}
+
+/* Responsive styles for mobile */
+@media (max-width: 860px) {
+  .main-area {
+    padding-left: 0;
+  }
+  .main-header {
+    display: flex;
+  }
+  .app-shell.sidebar-mobile-open .mobile-overlay {
+    display: block;
+  }
+}

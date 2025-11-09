@@ -1,28 +1,14 @@
 import React, { useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from './components/Sidebar.jsx';
 import { signOut } from 'firebase/auth';
 import { auth } from './firebaseConfig';
-import { FiPlus } from 'react-icons/fi';
-
-const PageHeader = () => {
-  const location = useLocation();
-  const navigate = useNavigate();
-
-  // Determine what to show based on the current path
-  const isDashboard = location.pathname.startsWith('/dashboard');
-
-  return (
-    <header className="page-header">
-      <h1>{isDashboard ? 'Dashboard' : 'Manage Products'}</h1>
-      <p>{isDashboard ? "Welcome back, here's a summary of your store." : 'View, search, and manage all products.'}</p>
-      <button className="btn-primary" onClick={() => navigate('/products/new')}><FiPlus /> Add New Product</button>
-    </header>
-  );
-};
+import { FiMenu } from 'react-icons/fi';
+import './Layout.css'; // We will create this file for layout-specific styles
 
 function Layout() {
-  const [collapsed, setCollapsed] = useState(false);
+  const [isSidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isSidebarOpenMobile, setSidebarOpenMobile] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -30,17 +16,27 @@ function Layout() {
     navigate('/login', { replace: true });
   };
 
+  const toggleSidebar = () => setSidebarCollapsed(c => !c);
+  const toggleSidebarMobile = () => setSidebarOpenMobile(o => !o);
+
   return (
-    <div className={`app-shell full-screen ${collapsed ? 'collapsed' : ''}`}>
+    <div className={`app-shell ${isSidebarCollapsed ? 'collapsed' : ''} ${isSidebarOpenMobile ? 'sidebar-mobile-open' : ''}`}>
       <Sidebar
-        collapsed={collapsed}
-        onToggle={() => setCollapsed(c => !c)}
+        collapsed={isSidebarCollapsed}
+        onToggle={toggleSidebar}
         onLogout={handleLogout}
       />
       <div className="main-area">
-        <PageHeader />
-        <Outlet context={{ collapsed }} />
+        <header className="main-header">
+          <button className="mobile-menu-btn" onClick={toggleSidebarMobile}>
+            <FiMenu />
+          </button>
+        </header>
+        <main className="content-outlet">
+          <Outlet />
+        </main>
       </div>
+      {isSidebarOpenMobile && <div className="mobile-overlay" onClick={toggleSidebarMobile}></div>}
     </div>
   );
 }

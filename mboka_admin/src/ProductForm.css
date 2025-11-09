@@ -98,6 +98,12 @@
   display: none;
 }
 
+.compressing-text {
+  margin-top: 1rem;
+  color: var(--color-muted);
+  font-style: italic;
+}
+
 .image-previews {
   display: flex;
   flex-wrap: wrap;
