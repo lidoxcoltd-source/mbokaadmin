@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, where, onSnapshot, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, orderBy, where, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { FiPackage, FiSearch, FiChevronDown, FiPhone, FiMessageSquare, FiMail } from 'react-icons/fi';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import './ManageOrders.css';
@@ -95,6 +95,18 @@ const OrderCard = ({ order }) => {
     }
   };
 
+  // NEW: delete completed order
+  const handleDeleteOrder = async () => {
+    if (!(order.status === 'Delivered' || order.status === 'Cancelled')) return;
+    if (!window.confirm('This will permanently delete this order. Continue?')) return;
+    try {
+      await deleteDoc(doc(db, 'order_tracking', order.id));
+    } catch (error) {
+      console.error('Failed to delete order:', error);
+      alert('Failed to delete order.');
+    }
+  };
+
   return (
     <div className="order-card">
       <div className="order-card-header" onClick={() => setIsExpanded(!isExpanded)}>
@@ -162,6 +174,11 @@ const OrderCard = ({ order }) => {
                 Cancel Order
               </button>
             )}
+            {(order.status === 'Delivered' || order.status === 'Cancelled') && (
+              <button className="btn-danger" onClick={handleDeleteOrder} title="Delete this completed order">
+                Delete Order
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -211,8 +228,31 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     );
   }
 
+  // NEW: bulk delete for completed tabs
+  const isCompletedTab = status === 'Delivered' || status === 'Cancelled';
+  const handleBulkDelete = async () => {
+    if (!isCompletedTab) return;
+    if (!window.confirm(`Delete all ${status} orders currently listed (${orders.length})? This cannot be undone.`)) return;
+    try {
+      // Delete one by one to keep it simple and avoid batch size limits
+      for (const o of orders) {
+        await deleteDoc(doc(db, 'order_tracking', o.id));
+      }
+    } catch (e) {
+      console.error('Bulk delete failed:', e);
+      alert('Some deletions may have failed. Check console for details.');
+    }
+  };
+
   return (
     <div className="order-list">
+      {isCompletedTab && orders.length > 0 && (
+        <div className="list-bulk-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+          <button className="btn-danger" onClick={handleBulkDelete}>
+            Delete All {status} Orders ({orders.length})
+          </button>
+        </div>
+      )}
       {orders.map(order => <OrderCard key={order.id} order={order} />)}
     </div>
   );

@@ -7,6 +7,7 @@ import ProductForm from './ProductForm.jsx';
 import ManageOrders from './ManageOrders.jsx';
 import ManageUsers from './ManageUsers.jsx';
 import LoginPage from './LoginPage.jsx';
+import './theme.css';
 
 function App() {
   return (
