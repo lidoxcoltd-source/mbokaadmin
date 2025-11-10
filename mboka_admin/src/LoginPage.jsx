@@ -35,8 +35,8 @@ function LoginPage() {
   };
 
   return (
-    <div className="login-page" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f5f5f5' }}>
-      <div className="login-container" style={{ width: '100%', maxWidth: '600px', padding: '40px', background: 'white', borderRadius: '10px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', margin: '20px' }}>
+    <div className="login-page">
+      <div className="login-container">
         <div className="login-header">
           <div className="logo-circle">
             <svg width="40" height="40" viewBox="0 0 40 40" fill="none">

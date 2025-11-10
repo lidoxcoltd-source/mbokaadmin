@@ -4,6 +4,7 @@ import Layout from './Layout.jsx';
 import Dashboard from './Dashboard.jsx';
 import ManageProducts from './ManageProducts.jsx';
 import ProductForm from './ProductForm.jsx';
+import ManageOrders from './ManageOrders.jsx';
 import LoginPage from './LoginPage.jsx';
 
 function App() {
@@ -16,7 +17,7 @@ function App() {
         <Route path="/products" element={<ManageProducts />} />
         <Route path="/products/new" element={<ProductForm />} />
         <Route path="/products/edit/:productId" element={<ProductForm />} />
-        <Route path="/orders" element={<div className="page-placeholder">Orders</div>} />
+        <Route path="/orders" element={<ManageOrders />} />
         <Route path="/customers" element={<div className="page-placeholder">Customers</div>} />
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />
         <Route path="/settings" element={<div className="page-placeholder">Settings</div>} />
