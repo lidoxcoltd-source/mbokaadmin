@@ -7,6 +7,7 @@ import ProductForm from './ProductForm.jsx';
 import ManageOrders from './ManageOrders.jsx';
 import ManageUsers from './ManageUsers.jsx';
 import LoginPage from './LoginPage.jsx';
+import UploadMedia from './UploadMedia.jsx';
 import './theme.css';
 
 function App() {
@@ -21,6 +22,7 @@ function App() {
         <Route path="/products/edit/:productId" element={<ProductForm />} />
         <Route path="/orders" element={<ManageOrders />} />
         <Route path="/customers" element={<ManageUsers />} />
+        <Route path="/media" element={<UploadMedia />} />
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />
         <Route path="/settings" element={<div className="page-placeholder">Settings</div>} />
       </Route>

@@ -349,3 +349,41 @@ html, body, #root {
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+.upload-media-page .form-label {
+  font-size: 12px;
+  font-weight: 600;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.upload-media-page .form-select,
+.upload-media-page .form-input {
+  width: 100%;
+  font-size: 12px;
+  padding: 6px 8px;
+  background: var(--surface-color);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+}
+
+.upload-media-page .form-select:focus,
+.upload-media-page .form-input:focus {
+  outline: 2px solid var(--color-primary);
+}
+
+.upload-media-page .mini-link.active {
+  background: var(--color-primary);
+  color: #fff;
+  border-color: var(--color-primary);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: grid;
+  place-items: center;
+  z-index: 1000;
+}
