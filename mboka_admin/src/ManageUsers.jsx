@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { db } from './firebaseConfig';
 import {
   collection,
@@ -10,8 +10,6 @@ import {
   updateDoc,
   deleteDoc,
   limit,
-  startAfter,
-  getDocs,
 } from 'firebase/firestore';
 import {
   FiUsers,
@@ -25,6 +23,8 @@ import {
   FiCheckCircle,
 } from 'react-icons/fi';
 import './ManageUsers.css';
+import { useAuthContext } from './auth/AuthContext';
+import ConfirmDialog from './components/ConfirmDialog'; // Import the new component
 
 const ROLES = ['admin', 'editor', 'viewer', 'user'];
 const ROLE_HIERARCHY = {
@@ -139,114 +139,104 @@ const RoleChangeDialog = ({ user, currentUserRole, onSave, onCancel }) => {
 function ManageUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [lastDoc, setLastDoc] = useState(null);
-  const [hasMore, setHasMore] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
-  const [isFetchingMore, setIsFetchingMore] = useState(false);
   const [editingUser, setEditingUser] = useState(null);
+  const [dialog, setDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: () => {} });
 
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
-  const currentUserRole = 'admin'; // This should come from an auth context
-
-  const fetchUsers = useCallback(async (loadMore = false) => {
-    if (loadMore) {
-      setIsFetchingMore(true);
-    } else {
-      setLoading(true);
-    }
-
-    let qRef = collection(db, 'users');
-
-    // NOTE: Do NOT filter by role on the server to avoid composite index requirement.
-    // Apply search server-side, role filter client-side.
-    if (debouncedSearchTerm) {
-      qRef = query(
-        qRef,
-        where('name', '>=', debouncedSearchTerm),
-        where('name', '<=', debouncedSearchTerm + '\uf8ff')
-      );
-    }
-
-    qRef = query(qRef, orderBy('name'), limit(15));
-
-    if (loadMore && lastDoc) {
-      qRef = query(qRef, startAfter(lastDoc));
-    }
-
-    try {
-      const snapshot = await getDocs(qRef);
-      const fetchedUsers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
-      // Client-side role filter
-      const finalUsers =
-        roleFilter === 'All'
-          ? fetchedUsers
-          : fetchedUsers.filter(u => (u.role || 'user') === roleFilter);
-
-      // Update paging markers safely
-      const nextLast = snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : null;
-      setLastDoc(nextLast);
-      setHasMore(snapshot.docs.length === 15);
-
-      if (loadMore) {
-        setUsers(prev => [...prev, ...finalUsers]);
-      } else {
-        setUsers(finalUsers);
-      }
-    } catch (error) {
-      console.error('Error fetching users:', error);
-    } finally {
-      setLoading(false);
-      setIsFetchingMore(false);
-    }
-  }, [roleFilter, debouncedSearchTerm, lastDoc]);
+  const { user: currentUser } = useAuthContext();
+  const currentUserRole = currentUser?.role || 'user';
 
   useEffect(() => {
-    setUsers([]);
-    setLastDoc(null);
-    setHasMore(true);
-    fetchUsers(false);
+    setLoading(true);
+    let q = collection(db, 'users');
+
+    const constraints = [];
+
+    if (roleFilter !== 'All') {
+      constraints.push(where('role', '==', roleFilter));
+    }
+
+    if (debouncedSearchTerm) {
+      constraints.push(where('name', '>=', debouncedSearchTerm));
+      constraints.push(where('name', '<=', debouncedSearchTerm + '\uf8ff'));
+    }
+
+    constraints.push(orderBy('name'));
+    constraints.push(limit(100));
+
+    q = query(q, ...constraints);
+
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const fetchedUsers = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setUsers(fetchedUsers);
+        setLoading(false);
+      },
+      (error) => {
+        console.error('Error fetching users in real-time:', error);
+        setLoading(false);
+      }
+    );
+
+    return () => unsubscribe();
   }, [debouncedSearchTerm, roleFilter]);
 
-  const handleUpdateRole = async (user, newRole) => {
-    if (!window.confirm(`Change role for "${user.name}" to "${newRole}"?`)) return;
-    try {
-      await updateDoc(doc(db, 'users', user.id), { role: newRole });
-      setEditingUser(null);
-      // Refetch or update local state
-      fetchUsers(false);
-    } catch (error) {
-      console.error("Failed to update role:", error);
-      alert('Failed to update role.');
-    }
+  const handleUpdateRole = (user, newRole) => {
+    setDialog({
+      isOpen: true,
+      title: 'Change Role',
+      message: `Are you sure you want to change the role for "${user.name}" to "${newRole}"?`,
+      onConfirm: async () => {
+        try {
+          await updateDoc(doc(db, 'users', user.id), { role: newRole });
+          setEditingUser(null);
+        } catch (error) {
+          console.error("Failed to update role:", error);
+          // Replace alert with a toast notification in a real app
+          alert('Failed to update role.');
+        }
+        setDialog({ isOpen: false });
+      },
+    });
   };
 
-  const handleToggleBan = async (user) => {
+  const handleToggleBan = (user) => {
     const newBanStatus = !user.isBanned;
-    if (!window.confirm(`${newBanStatus ? 'Ban' : 'Unban'} "${user.name}"?`)) return;
-    try {
-      await updateDoc(doc(db, 'users', user.id), { isBanned: newBanStatus });
-      // Refetch or update local state
-      fetchUsers(false);
-    } catch (error) {
-      console.error("Failed to update ban status:", error);
-      alert('Failed to update ban status.');
-    }
+    setDialog({
+      isOpen: true,
+      title: newBanStatus ? 'Ban User' : 'Unban User',
+      message: `Are you sure you want to ${newBanStatus ? 'ban' : 'unban'} "${user.name}"?`,
+      onConfirm: async () => {
+        try {
+          await updateDoc(doc(db, 'users', user.id), { isBanned: newBanStatus });
+        } catch (error) {
+          console.error("Failed to update ban status:", error);
+          alert('Failed to update ban status.');
+        }
+        setDialog({ isOpen: false });
+      },
+    });
   };
 
-  const handleDeleteUser = async (user) => {
-    if (!window.confirm(`Are you sure you want to delete "${user.name}"? This cannot be undone.`)) return;
-    try {
-      await deleteDoc(doc(db, 'users', user.id));
-      // Note: Deleting from Firestore doesn't delete from Firebase Auth.
-      // A Cloud Function is needed for that.
-      alert('User document deleted. Auth user must be deleted separately.');
-      fetchUsers(false);
-    } catch (error) {
-      console.error("Failed to delete user:", error);
-      alert('Failed to delete user.');
-    }
+  const handleDeleteUser = (user) => {
+    setDialog({
+      isOpen: true,
+      title: 'Delete User',
+      message: `Are you sure you want to delete "${user.name}"? This cannot be undone.`,
+      onConfirm: async () => {
+        try {
+          await deleteDoc(doc(db, 'users', user.id));
+          alert('User document deleted. Auth user must be deleted separately.');
+        } catch (error) {
+          console.error("Failed to delete user:", error);
+          alert('Failed to delete user.');
+        }
+        setDialog({ isOpen: false });
+      },
+    });
   };
 
   return (
@@ -296,12 +286,6 @@ function ManageUsers() {
                 onDeleteUser={handleDeleteUser}
               />
             ))}
-            {isFetchingMore && <div className="loading-state">Loading more...</div>}
-            {hasMore && !isFetchingMore && (
-              <button type="button" className="btn-load-more" onClick={() => fetchUsers(true)}>
-                Load More
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -314,6 +298,14 @@ function ManageUsers() {
           onCancel={() => setEditingUser(null)}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={dialog.isOpen}
+        title={dialog.title}
+        message={dialog.message}
+        onConfirm={dialog.onConfirm}
+        onCancel={() => setDialog({ isOpen: false })}
+      />
     </div>
   );
 }
