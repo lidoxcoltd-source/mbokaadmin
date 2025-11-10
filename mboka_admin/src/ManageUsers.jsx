@@ -156,36 +156,46 @@ function ManageUsers() {
       setLoading(true);
     }
 
-    let q = collection(db, 'users');
-    
-    if (roleFilter !== 'All') {
-      q = query(q, where('role', '==', roleFilter));
-    }
+    let qRef = collection(db, 'users');
 
+    // NOTE: Do NOT filter by role on the server to avoid composite index requirement.
+    // Apply search server-side, role filter client-side.
     if (debouncedSearchTerm) {
-      q = query(q, where('name', '>=', debouncedSearchTerm), where('name', '<=', debouncedSearchTerm + '\uf8ff'));
+      qRef = query(
+        qRef,
+        where('name', '>=', debouncedSearchTerm),
+        where('name', '<=', debouncedSearchTerm + '\uf8ff')
+      );
     }
 
-    q = query(q, orderBy('name'), limit(15));
+    qRef = query(qRef, orderBy('name'), limit(15));
 
     if (loadMore && lastDoc) {
-      q = query(q, startAfter(lastDoc));
+      qRef = query(qRef, startAfter(lastDoc));
     }
 
     try {
-      const snapshot = await getDocs(q);
-      const fetchedUsers = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      
-      setLastDoc(snapshot.docs[snapshot.docs.length - 1]);
+      const snapshot = await getDocs(qRef);
+      const fetchedUsers = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      // Client-side role filter
+      const finalUsers =
+        roleFilter === 'All'
+          ? fetchedUsers
+          : fetchedUsers.filter(u => (u.role || 'user') === roleFilter);
+
+      // Update paging markers safely
+      const nextLast = snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : null;
+      setLastDoc(nextLast);
       setHasMore(snapshot.docs.length === 15);
 
       if (loadMore) {
-        setUsers(prev => [...prev, ...fetchedUsers]);
+        setUsers(prev => [...prev, ...finalUsers]);
       } else {
-        setUsers(fetchedUsers);
+        setUsers(finalUsers);
       }
     } catch (error) {
-      console.error("Error fetching users:", error);
+      console.error('Error fetching users:', error);
     } finally {
       setLoading(false);
       setIsFetchingMore(false);

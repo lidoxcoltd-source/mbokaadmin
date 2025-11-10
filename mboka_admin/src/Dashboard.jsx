@@ -22,6 +22,7 @@ import {
   FiPackage,
   FiArrowRight,
   FiRefreshCcw,
+  FiUsers, // + users icon
 } from 'react-icons/fi';
 import { db } from './firebaseConfig';
 import { useFirestoreQuery } from './useFirestoreQuery.js';
@@ -57,6 +58,10 @@ function Dashboard() {
   const [sections, sectionsLoading] = useFirestoreQuery(
     useMemo(() => query(collection(db, 'sections'), orderBy('order')), [])
   );
+  // + Users query
+  const [users, usersLoading] = useFirestoreQuery(
+    useMemo(() => collection(db, 'users'), [])
+  );
 
   // Media count (separate doc)
   const [mediaCount, setMediaCount] = useState(0);
@@ -85,7 +90,8 @@ function Dashboard() {
       categoriesLoading ||
       settingsLoading ||
       sectionsLoading ||
-      mediaLoading,
+      mediaLoading ||
+      usersLoading, // + include users loading
     [
       productsLoading,
       recentProductsLoading,
@@ -93,6 +99,7 @@ function Dashboard() {
       settingsLoading,
       sectionsLoading,
       mediaLoading,
+      usersLoading, // + dep
     ]
   );
 
@@ -148,6 +155,22 @@ function Dashboard() {
     return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
   }, [products]);
 
+  // + Compute active users (lastSeen within 5 minutes if available)
+  const onlineUsersCount = useMemo(() => {
+    const now = Date.now();
+    const windowMs = 5 * 60 * 1000;
+    let count = 0;
+    for (const u of users || []) {
+      const ls = u?.lastSeen;
+      let ms = 0;
+      if (ls && typeof ls.toMillis === 'function') ms = ls.toMillis();
+      else if (ls && typeof ls.seconds === 'number') ms = ls.seconds * 1000;
+      else if (typeof ls === 'number') ms = ls;
+      if (ms && now - ms <= windowMs) count++;
+    }
+    return count;
+  }, [users]);
+
   const statCards = useMemo(
     () => [
       {
@@ -174,8 +197,14 @@ function Dashboard() {
         icon: FiImage,
         color: 'var(--color-success)',
       },
+      {
+        label: onlineUsersCount ? 'Users (online)' : 'Users',
+        value: (users || []).length,
+        icon: FiUsers,
+        color: 'var(--color-info)',
+      },
     ],
-    [products, categories, tagCount, mediaCount]
+    [products, categories, tagCount, mediaCount, users, onlineUsersCount]
   );
 
   const [refreshing, setRefreshing] = useState(false);
@@ -232,6 +261,14 @@ function Dashboard() {
         </button>
         <button onClick={() => navigate('/settings')} className="mini-link">
           <FiSettings /> Settings
+        </button>
+        {/* Users: redirect into customers page with tab hint */}
+        <button
+          onClick={() => navigate('/customers?tab=users')}
+          className="mini-link"
+          title="View app users (customers page)"
+        >
+          <FiUsers /> Users{onlineUsersCount ? ` (${onlineUsersCount} online)` : ''}
         </button>
       </div>
 

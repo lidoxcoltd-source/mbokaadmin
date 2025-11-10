@@ -72,6 +72,11 @@ function UploadMedia() {
   const [collLoaded, setCollLoaded] = useState(false);
   const [aggLoaded, setAggLoaded] = useState(false);
 
+  // + hold applied crop
+  const [croppedBlob, setCroppedBlob] = useState(null);
+  // + preview applied crop
+  const [croppedURL, setCroppedURL] = useState('');
+
   useEffect(() => {
     // Fetch tag doc (settings/dropdown_titles) + dedupe
     const loadTags = async () => {
@@ -142,17 +147,28 @@ function UploadMedia() {
   const handleFile = async (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
+
+    // Revoke any existing blob URLs and reset crop state
+    if (fileURL) URL.revokeObjectURL(fileURL);
+    if (croppedURL) URL.revokeObjectURL(croppedURL);
+    setCroppedBlob(null);
+    setCroppedURL('');
+    setShowCropper(false);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
+
     setFile(f);
     const url = URL.createObjectURL(f);
     setFileURL(url);
-    // Load image for dimensions
+
+    // Load image for dimensions (do NOT revoke object URL here)
     const img = new Image();
     img.onload = () => {
       const w = img.naturalWidth;
       const h = img.naturalHeight;
       setDims({ w, h, aspect: +(w / h).toFixed(2) });
       setRawImg(img);
-      URL.revokeObjectURL(img.src);
+      // URL.revokeObjectURL(img.src); // removed: keep for preview/cropper
     };
     img.src = url;
   };
@@ -194,11 +210,64 @@ function UploadMedia() {
     const img = await createImage(fileURL);
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
-    const { width, height, x, y } = croppedAreaPixels;
-    canvas.width = width;
-    canvas.height = height;
-    ctx.drawImage(img, x, y, width, height, 0, 0, width, height);
-    return await new Promise((res) => canvas.toBlob(res, file.type || 'image/jpeg', 0.95));
+
+    // Round values for canvas drawing
+    const cw = Math.round(croppedAreaPixels.width);
+    const ch = Math.round(croppedAreaPixels.height);
+    const cx = Math.round(croppedAreaPixels.x);
+    const cy = Math.round(croppedAreaPixels.y);
+
+    canvas.width = cw;
+    canvas.height = ch;
+    if (ctx) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, cx, cy, cw, ch, 0, 0, cw, ch);
+    }
+
+    // toBlob fallback for browsers that return null
+    const mime = file?.type || 'image/jpeg';
+    const quality = mime.includes('png') ? undefined : 0.95;
+    return await new Promise((res) => {
+      canvas.toBlob((blob) => {
+        if (blob) return res(blob);
+        // Fallback via dataURL
+        const dataUrl = canvas.toDataURL(mime, quality);
+        const arr = dataUrl.split(',');
+        const bstr = atob(arr[1]);
+        const m = arr[0].match(/:(.*?);/)[1] || mime;
+        const n = bstr.length;
+        const u8arr = new Uint8Array(n);
+        for (let i = 0; i < n; i++) u8arr[i] = bstr.charCodeAt(i);
+        res(new Blob([u8arr], { type: m }));
+      }, mime, quality);
+    });
+  };
+
+  // Apply crop -> set croppedBlob and preview URL, update dims, close cropper
+  const applyCrop = async () => {
+    if (!croppedAreaPixels) return;
+    const blob = await getCroppedBlob();
+    if (!blob) return;
+    if (croppedURL) URL.revokeObjectURL(croppedURL);
+    setCroppedBlob(blob);
+    const url = URL.createObjectURL(blob);
+    setCroppedURL(url);
+    const dimsNew = await computeBlobDims(blob);
+    setDims({ w: dimsNew.w, h: dimsNew.h, aspect: +(dimsNew.w / dimsNew.h).toFixed(2) });
+    setShowCropper(false);
+  };
+
+  // Reset applied crop -> restore original preview/dims
+  const resetAppliedCrop = () => {
+    if (croppedURL) URL.revokeObjectURL(croppedURL);
+    setCroppedBlob(null);
+    setCroppedURL('');
+    if (rawImg) {
+      const w = rawImg.naturalWidth;
+      const h = rawImg.naturalHeight;
+      setDims({ w, h, aspect: +(w / h).toFixed(2) });
+    }
   };
 
   const upload = async () => {
@@ -210,12 +279,13 @@ function UploadMedia() {
     setUploading(true);
     setProgress(0);
     try {
-      let uploadBlob = file;
-      // If cropped
-      if (showCropper && croppedAreaPixels) {
+      // Prefer applied crop; if cropper is open and no applied crop, crop on-the-fly
+      let uploadBlob = croppedBlob || file;
+      if (!croppedBlob && showCropper && croppedAreaPixels) {
         const blob = await getCroppedBlob();
         if (blob) uploadBlob = blob;
       }
+
       const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
       const name = `media_${Date.now()}.${ext}`;
       const path = `${isSlider ? 'slider' : 'images'}/${name}`;
@@ -259,11 +329,18 @@ function UploadMedia() {
   };
 
   const resetFile = () => {
+    // Revoke any blob URLs
+    if (fileURL) URL.revokeObjectURL(fileURL);
+    if (croppedURL) URL.revokeObjectURL(croppedURL);
+    setCroppedBlob(null);
+    setCroppedURL('');
     setFile(null);
     setFileURL('');
     setRawImg(null);
     setDims({ w: null, h: null, aspect: null });
     setShowCropper(false);
+    setCrop({ x: 0, y: 0 });
+    setZoom(1);
     setCroppedAreaPixels(null);
   };
 
@@ -435,7 +512,7 @@ function UploadMedia() {
                 }}
               >
                 <img
-                  src={fileURL}
+                  src={croppedURL || fileURL} // preview applied crop if present
                   alt="preview"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
@@ -463,6 +540,24 @@ function UploadMedia() {
                   onClick={() => setShowCropper(c => !c)}
                 >
                   {showCropper ? 'Cancel Crop' : 'Crop'}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost small"
+                  onClick={applyCrop}
+                  disabled={!croppedAreaPixels}
+                  title="Apply current crop"
+                >
+                  Apply
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost small"
+                  onClick={resetAppliedCrop}
+                  disabled={!croppedURL}
+                  title="Reset applied crop"
+                >
+                  Reset Crop
                 </button>
                 <button
                   type="button"
