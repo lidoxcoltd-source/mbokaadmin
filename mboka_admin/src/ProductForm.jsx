@@ -341,8 +341,7 @@ function ProductForm() {
     'color',
     'background',
     'script',
-    'list',
-    'bullet',
+    'list',       // keep only 'list' (remove 'bullet')
     'indent',
     'align',
     'link',

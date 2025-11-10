@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, startAfter, limit, getDocs, where, doc, getDoc, addDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, startAfter, limit, getDocs, where, doc, getDoc, addDoc, serverTimestamp, deleteDoc, updateDoc } from 'firebase/firestore';
 import { FiSearch, FiCopy, FiEdit, FiTrash2, FiPackage, FiLoader, FiPlus } from 'react-icons/fi';
 import './ManageProducts.css';
 
@@ -29,6 +29,7 @@ function ManageProducts() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isCopying, setIsCopying] = useState(null);
   const [isDeleting, setIsDeleting] = useState(null);
+  const [updatingActiveId, setUpdatingActiveId] = useState(null);
 
   const navigate = useNavigate();
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
@@ -142,6 +143,28 @@ function ManageProducts() {
     }
   };
 
+  const toggleActive = async (productId, currentValue) => {
+    setUpdatingActiveId(productId);
+    try {
+      await updateDoc(doc(db, 'products', productId), {
+        isActive: !currentValue,
+        timestamp: serverTimestamp(),
+      });
+      setProducts(prev =>
+        prev.map(d =>
+          d.id === productId
+            ? { ...d, data: () => ({ ...d.data(), isActive: !currentValue }) }
+            : d
+        )
+      );
+    } catch (e) {
+      console.error('Failed to toggle active:', e);
+      alert('Failed to update status.');
+    } finally {
+      setUpdatingActiveId(null);
+    }
+  };
+
   return (
     <div className="manage-products-page">
       <header className="page-header">
@@ -181,7 +204,10 @@ function ManageProducts() {
                 const product = p.data();
                 const isLast = index === products.length - 1;
                 return (
-                  <tr key={p.id} ref={isLast ? lastProductElementRef : null}>
+                  <tr
+                    key={p.id}
+                    ref={isLast ? lastProductElementRef : null}
+                  >
                     <td className="col-image">
                       <img
                         src={product.images?.[0] || 'https://via.placeholder.com/40'}
@@ -194,9 +220,25 @@ function ManageProducts() {
                     <td>{typeof product.price === 'number' ? priceFmt.format(product.price) : '—'}</td>
                     <td>{product.stock ?? '—'}</td>
                     <td>
-                      <span className={`status-badge ${product.isActive ? 'status-delivered' : 'status-cancelled'}`}>
-                        {product.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                      <label
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                        title="Toggle Active"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!!product.isActive}
+                          onChange={() => toggleActive(p.id, product.isActive)}
+                          disabled={updatingActiveId === p.id}
+                          style={{ cursor: 'pointer' }}
+                        />
+                        <span className={`status-badge ${product.isActive ? 'status-delivered' : 'status-cancelled'}`}>
+                          {updatingActiveId === p.id
+                            ? 'Updating...'
+                            : product.isActive
+                              ? 'Active'
+                              : 'Inactive'}
+                        </span>
+                      </label>
                     </td>
                     <td className="col-actions">
                       <div className="action-buttons">
