@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
-import { auth } from './firebaseConfig';
+import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider, signOut } from 'firebase/auth';
+import { auth, db } from './firebaseConfig';
+import { doc, getDoc } from 'firebase/firestore';
 import { useNavigate } from 'react-router-dom';
 import './LoginPage.css';
 
@@ -10,12 +11,42 @@ function LoginPage() {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
+  const handleSuccessfulLogin = async (user) => {
+    if (!user) {
+      setError('Login failed. Please try again.');
+      return;
+    }
+
+    try {
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        const allowedRoles = ['admin', 'superadmin', 'editor'];
+        if (allowedRoles.includes(userData.role)) {
+          navigate('/dashboard');
+        } else {
+          await signOut(auth);
+          setError('Unauthorized. You do not have permission to access this page.');
+        }
+      } else {
+        await signOut(auth);
+        setError('Unauthorized. User profile not found.');
+      }
+    } catch (err) {
+      await signOut(auth);
+      setError('An error occurred while verifying your role.');
+      console.error(err);
+    }
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      navigate('/dashboard'); // Redirect to dashboard on successful login
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      await handleSuccessfulLogin(userCredential.user);
     } catch (err) {
       setError('Failed to log in. Please check your credentials.');
       console.error(err);
@@ -26,8 +57,8 @@ function LoginPage() {
     setError('');
     try {
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      navigate('/dashboard'); // Redirect to dashboard on successful login
+      const result = await signInWithPopup(auth, provider);
+      await handleSuccessfulLogin(result.user);
     } catch (err) {
       setError('Failed to log in with Google. Please try again.');
       console.error(err);

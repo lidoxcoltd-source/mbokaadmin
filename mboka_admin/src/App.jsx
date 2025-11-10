@@ -8,13 +8,14 @@ import ManageOrders from './ManageOrders.jsx';
 import ManageUsers from './ManageUsers.jsx';
 import LoginPage from './LoginPage.jsx';
 import UploadMedia from './UploadMedia.jsx';
+import PrivateRoute from './routes/PrivateRoute.jsx';
 import './theme.css';
 
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route element={<Layout />}>
+      <Route path="/login" element={<LoginPage />} /> 
+      <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/products" element={<ManageProducts />} />
@@ -26,7 +27,7 @@ function App() {
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />
         <Route path="/settings" element={<div className="page-placeholder">Settings</div>} />
       </Route>
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
 }
