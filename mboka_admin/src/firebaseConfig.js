@@ -11,8 +11,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyAFlNM4vwXZqEhdYiz0JBW9n5CpBrYk0sQ",
   authDomain: "mbokashopping.firebaseapp.com",
   projectId: "mbokashopping",
-  // NOTE: storageBucket was incorrect ("firebasestorage.app" is not valid). Corrected to the standard pattern "<projectId>.appspot.com".
-  storageBucket: "mbokashopping.appspot.com",
+  storageBucket: "mbokashopping.firebasestorage.app",
   messagingSenderId: "951518521484",
   appId: "1:951518521484:web:a4d803eb839be97995b3a9",
   measurementId: "G-J8RR3BF42N"

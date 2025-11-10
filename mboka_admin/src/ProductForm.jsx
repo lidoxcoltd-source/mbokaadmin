@@ -1,13 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
-import { doc, getDoc, collection, getDocs, addDoc, updateDoc } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { doc, getDoc, addDoc, updateDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import './ProductForm.css';
 import VariantDialog from './components/VariantDialog';
 import imageCompression from 'browser-image-compression';
+import { useCollectionData } from './hooks';
 
 function ProductForm() {
   const { productId } = useParams();
@@ -32,7 +34,7 @@ function ProductForm() {
     tag: '',
   });
   const [htmlDescription, setHtmlDescription] = useState('');
-  const [images, setImages] = useState([]);
+  const [newImages, setNewImages] = useState([]);
   const [existingImageUrls, setExistingImageUrls] = useState([]);
   const [categories, setCategories] = useState([]);
   const [subcategories, setSubcategories] = useState([]);
@@ -40,33 +42,24 @@ function ProductForm() {
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isCompressing, setIsCompressing] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const [isVariantDialogOpen, setIsVariantDialogOpen] = useState(false);
   const [editingVariant, setEditingVariant] = useState(null);
   const [editingVariantIndex, setEditingVariantIndex] = useState(null);
 
-  useEffect(() => {
-    const fetchInitialData = async () => {
-      const categoriesSnapshot = await getDocs(collection(db, 'categories'));
-      const cats = categoriesSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setCategories(cats);
+  const [allCategories, categoriesLoading] = useCollectionData('categories');
+  const [tagsData, tagsLoading] = useCollectionData('settings');
 
-      try {
-        const docRef = doc(db, 'settings', 'dropdown_titles');
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-          const titles = docSnap.data().titles || [];
-          const uniqueTitles = [...new Set(titles)];
-          setTags(uniqueTitles);
-        } else {
-          console.warn("Document 'dropdown_titles' not found in 'settings' collection.");
-        }
-      } catch (error) {
-        console.error("Error fetching dropdown titles:", error);
-      }
-    };
-    fetchInitialData();
-  }, []);
+  const quillRef = useRef(null);
+
+  useEffect(() => {
+    if (allCategories) setCategories(allCategories);
+    if (tagsData) {
+      const dropdowns = tagsData.find(d => d.id === 'dropdown_titles');
+      if (dropdowns && dropdowns.titles) setTags([...new Set(dropdowns.titles)]);
+    }
+  }, [allCategories, tagsData]);
 
   useEffect(() => {
     const fetchSubcategories = async () => {
@@ -106,7 +99,9 @@ function ProductForm() {
           const data = docSnap.data();
           setProduct(p => ({ ...p, ...data, price: data.price?.toString() || '' }));
           setHtmlDescription(data.htmlDescription || '');
-          setExistingImageUrls(data.imageUrls || []);
+          // Read images from 'images' first, then fallback to 'imageUrls'
+          const images = data.images || data.imageUrls || [];
+          setExistingImageUrls(images);
           setVariants(data.variants || []);
         } else {
           console.error("No such product!");
@@ -144,7 +139,7 @@ function ProductForm() {
       const compressedFiles = await Promise.all(
         files.map(file => imageCompression(file, compressionOptions))
       );
-      setImages(prevImages => [...prevImages, ...compressedFiles]);
+      setNewImages(prevImages => [...prevImages, ...compressedFiles]);
     } catch (error) {
       console.error("Error during image compression:", error);
       alert("There was an error compressing the images.");
@@ -186,32 +181,79 @@ function ProductForm() {
     e.preventDefault();
     setLoading(true);
     try {
-      const newImageUrls = await Promise.all(
-        images.map(async (image) => {
-          const storageRef = ref(storage, `product_images/${Date.now()}_${image.name}`);
-          await uploadBytes(storageRef, image);
-          return await getDownloadURL(storageRef);
-        })
-      );
+      let newImageUrls = [];
+      if (newImages.length > 0) {
+        const uploadPromises = newImages.map(image => {
+          return new Promise((resolve, reject) => {
+            const storageRef = ref(storage, `product_images/${Date.now()}_${image.name}`);
+            const metadata = {
+              contentType: image.type,
+            };
+            const uploadTask = uploadBytesResumable(storageRef, image, metadata);
+
+            uploadTask.on('state_changed',
+              (snapshot) => {
+                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                setUploadProgress(progress);
+              },
+              (error) => {
+                console.error("Upload failed:", error);
+                reject(error);
+              },
+              async () => {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                resolve(downloadURL);
+              }
+            );
+          });
+        });
+        newImageUrls = await Promise.all(uploadPromises);
+      }
+
       const finalImageUrls = [...existingImageUrls, ...newImageUrls];
-      const productData = {
-        ...product,
-        price: parseFloat(product.price) || 0,
-        stock: parseInt(product.stock, 10) || 0,
-        discount: parseFloat(product.discount) || 0,
-        transportFee: parseFloat(product.transportFee) || 0,
-        htmlDescription,
-        imageUrls: finalImageUrls,
-        variants,
-        updatedAt: new Date(),
-      };
 
       if (isEditMode) {
+        const productData = {
+          ...product,
+          price: parseFloat(product.price) || 0,
+          stock: parseInt(product.stock, 10) || 0,
+          discount: parseFloat(product.discount) || 0,
+          htmlDescription,
+          transportFee: parseFloat(product.transportFee) || 0,
+          globe: product.globe ?? true,
+          sold: product.sold ?? 0,
+          rating: product.rating ?? 4.5,
+          // Write to both fields for cross-app compatibility
+          imageUrls: finalImageUrls,
+          images: finalImageUrls,
+          variants,
+          timestamp: serverTimestamp(),
+          name_lowercase: product.name.toLowerCase(),
+        };
         await updateDoc(doc(db, 'products', productId), productData);
         alert('Product updated successfully!');
       } else {
-        productData.createdAt = new Date();
-        await addDoc(collection(db, 'products'), productData);
+        const newProductData = {
+          ...product,
+          price: parseFloat(product.price) || 0,
+          stock: parseInt(product.stock, 10) || 0,
+          discount: parseFloat(product.discount) || 0,
+          transportFee: parseFloat(product.transportFee) || 0,
+          htmlDescription,
+          // Write to both fields for cross-app compatibility
+          imageUrls: finalImageUrls,
+          images: finalImageUrls,
+          variants,
+          createdAt: serverTimestamp(),
+          timestamp: serverTimestamp(),
+          name_lowercase: product.name.toLowerCase(),
+          userId: null, // TODO: set from auth when available
+          globe: true,
+          sold: 0,
+          rating: 4.5,
+          isActive: product.isActive,
+        };
+        await addDoc(collection(db, 'products'), newProductData);
         alert('Product uploaded successfully!');
       }
       navigate('/products');
@@ -220,10 +262,95 @@ function ProductForm() {
       alert(`Error: ${error.message}`);
     } finally {
       setLoading(false);
+      setUploadProgress(0);
     }
   };
 
-  if (loading && isEditMode) return <div className="loading-spinner">Loading product...</div>;
+  const handleQuillImageUpload = () => {
+    const input = document.createElement('input');
+    input.setAttribute('type', 'file');
+    input.setAttribute('accept', 'image/*');
+    input.click();
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const compressed = await imageCompression(file, {
+          maxSizeMB: 1,
+          maxWidthOrHeight: 1600,
+          useWebWorker: true,
+        }).catch(() => file);
+
+        const storageRefPath = `description_images/${productId || 'new'}/${Date.now()}_${file.name}`;
+        const storageRefObj = ref(storage, storageRefPath);
+        const uploadTask = uploadBytesResumable(storageRefObj, compressed, { contentType: compressed.type || file.type });
+
+        uploadTask.on(
+          'state_changed',
+          undefined,
+          (error) => {
+            console.error('Quill image upload failed:', error);
+            alert('Failed to upload image to description.');
+          },
+          async () => {
+            const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+            const quill = quillRef.current?.getEditor?.();
+            if (!quill) return;
+            const range = quill.getSelection();
+            const index = range ? range.index : quill.getLength();
+            quill.insertEmbed(index, 'image', downloadURL, 'user');
+            quill.setSelection(index + 1);
+          }
+        );
+      } catch (err) {
+        console.error('Quill image upload error:', err);
+        alert('Failed to upload image to description.');
+      }
+    };
+  };
+
+  const quillModules = {
+    toolbar: {
+      container: [
+        [{ header: [1, 2, 3, 4, 5, 6, false] }],
+        [{ font: [] }, { size: [] }],
+        ['bold', 'italic', 'underline', 'strike', 'blockquote', 'code-block'],
+        [{ color: [] }, { background: [] }],
+        [{ script: 'sub' }, { script: 'super' }],
+        [{ list: 'ordered' }, { list: 'bullet' }, { indent: '-1' }, { indent: '+1' }],
+        [{ align: [] }],
+        ['link', 'image', 'video'],
+        ['clean'],
+      ],
+      handlers: {
+        image: handleQuillImageUpload,
+      },
+    },
+  };
+
+  const quillFormats = [
+    'header',
+    'font',
+    'size',
+    'bold',
+    'italic',
+    'underline',
+    'strike',
+    'blockquote',
+    'code-block',
+    'color',
+    'background',
+    'script',
+    'list',
+    'bullet',
+    'indent',
+    'align',
+    'link',
+    'image',
+    'video',
+  ];
+
+  if ((loading && isEditMode) || categoriesLoading || tagsLoading) return <div className="loading-spinner">Loading...</div>;
 
   return (
     <div className="product-form-container">
@@ -243,7 +370,14 @@ function ProductForm() {
             </div>
             <div className="form-group">
               <label>Long Product Description</label>
-              <ReactQuill theme="snow" value={htmlDescription} onChange={setHtmlDescription} />
+              <ReactQuill
+                theme="snow"
+                value={htmlDescription}
+                onChange={setHtmlDescription}
+                modules={quillModules}
+                formats={quillFormats}
+                ref={quillRef}
+              />
             </div>
           </div>
         </div>
@@ -261,6 +395,12 @@ function ProductForm() {
                 <input type="number" name="discount" value={product.discount} onChange={handleChange} />
               </div>
             </div>
+              <div className="form-group">
+                  <label className="checkbox-label">
+                      <input type="checkbox" name="isActive" checked={product.isActive} onChange={handleChange} />
+                      Product is Active
+                  </label>
+              </div>
             <div className="form-row">
               <div className="form-group">
                 <label>Stock *</label>
@@ -330,7 +470,39 @@ function ProductForm() {
               {isCompressing && <p className="compressing-text">Compressing images, please wait...</p>}
               <div className="image-previews">
                 {existingImageUrls.map((url, i) => <div key={`ex-${i}`} className="img-preview"><img src={url} alt="Existing" /></div>)}
-                {images.map((img, i) => <div key={`new-${i}`} className="img-preview"><img src={URL.createObjectURL(img)} alt="New" /></div>)}
+                {newImages.map((img, i) => <div key={`new-${i}`} className="img-preview"><img src={URL.createObjectURL(img)} alt="New" /></div>)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {uploadProgress > 0 && (
+          <div className="panel">
+            <div className="panel-header"><h3>Upload Progress</h3></div>
+            <div className="panel-body">
+              <progress value={uploadProgress} max="100" style={{width: '100%'}} />
+              <p>{Math.round(uploadProgress)}% uploaded</p>
+            </div>
+          </div>
+        )}
+
+        <div className="panel">
+          <div className="panel-header"><h3>Seller Information</h3></div>
+          <div className="panel-body">
+            <div className="form-row">
+              <div className="form-group">
+                <label>Location</label>
+                <input type="text" name="location" value={product.location} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Shop Name</label>
+                <input type="text" name="shopName" value={product.shopName} onChange={handleChange} />
+              </div>
+            </div>
+            <div className="form-row">
+              <div className="form-group">
+                <label>Shop Phone</label>
+                <input type="tel" name="shopPhone" value={product.shopPhone} onChange={handleChange} />
               </div>
             </div>
           </div>
@@ -366,7 +538,7 @@ function ProductForm() {
         </div>
 
         <div className="form-actions">
-          <button type="submit" className="btn-primary submit-btn" disabled={loading || isCompressing}>
+          <button type="submit" className="btn-primary submit-btn" disabled={loading || isCompressing || uploadProgress > 0}>
             {loading ? 'Saving...' : (isCompressing ? 'Compressing...' : (isEditMode ? 'Update Product' : 'Upload Product'))}
           </button>
         </div>
