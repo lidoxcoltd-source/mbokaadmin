@@ -34,6 +34,7 @@ import { HomepageSections } from './HomepageSections.jsx';
 import { StatCard } from './StatCard.jsx';
 import { RecentProducts } from './RecentProducts.jsx';
 import { QuickActions } from './QuickActions.jsx';
+import './Dashboard.css';
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -324,10 +325,10 @@ function Dashboard() {
           <div className="panel panel--compact">
             <div className="panel-header"><h3>Recent Orders</h3><button className="link" onClick={()=>navigate('/orders')}>View all</button></div>
             <ul className="item-list">
-              {(recentOrders || []).length === 0 ? (
+              {(recentOrders || []).slice(0, 3).length === 0 ? (
                 <li className="empty">No recent orders</li>
               ) : (
-                (recentOrders || []).map((o) => (
+                (recentOrders || []).slice(0, 3).map((o) => (
                   <li key={o.id} className="item-row" onClick={()=>navigate('/orders')}>
                     <div className="thumb">{o.items?.[0]?.imageUrl ? <img src={o.items[0].imageUrl} alt=""/> : <span className="emoji">🛒</span>}</div>
                     <div className="meta">
@@ -345,10 +346,10 @@ function Dashboard() {
           <div className="panel panel--compact">
             <div className="panel-header"><h3>Auctions Ending Soon</h3><button className="link" onClick={()=>navigate('/auctions')}>Manage</button></div>
             <ul className="item-list">
-              {(endingAuctions || []).length === 0 ? (
+              {(endingAuctions || []).slice(0, 3).length === 0 ? (
                 <li className="empty">No active auctions</li>
               ) : (
-                (endingAuctions || []).map((a)=>{
+                (endingAuctions || []).slice(0, 3).map((a)=>{
                   let end = a.endTime; if (end && end.toDate) end = end.toDate();
                   return (
                     <li key={a.id} className="item-row" onClick={()=>navigate('/auctions')}>
