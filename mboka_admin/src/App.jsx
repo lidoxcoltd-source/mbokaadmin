@@ -11,6 +11,8 @@ import UploadMedia from './UploadMedia.jsx';
 import PrivateRoute from './routes/PrivateRoute.jsx';
 import ManageCategories from './ManageCategories.jsx'; // Import the new component
 import ManageHomepageSections from './ManageHomepageSections.jsx';
+import CouponsListPage from './CouponsListPage.jsx';
+import CreateCouponPage from './CreateCouponPage.jsx';
 import './theme.css';
 
 function App() {
@@ -26,6 +28,9 @@ function App() {
         <Route path="/orders" element={<ManageOrders />} />
         <Route path="/categories" element={<ManageCategories />} /> {/* Add the new route */}
         <Route path="/sections" element={<ManageHomepageSections />} />
+  <Route path="/coupons" element={<CouponsListPage />} />
+  <Route path="/coupons/new" element={<CreateCouponPage />} />
+  <Route path="/coupons/edit/:couponId" element={<CreateCouponPage />} />
         <Route path="/customers" element={<ManageUsers />} />
         <Route path="/media" element={<UploadMedia />} />
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />

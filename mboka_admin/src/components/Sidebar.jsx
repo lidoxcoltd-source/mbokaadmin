@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { to: '/products', label: 'Products', icon: <FiPackage /> },
   { to: '/categories', label: 'Categories', icon: <FiGrid /> },
   { to: '/sections', label: 'Homepage Sections', icon: <FiLayout /> },
+  { to: '/coupons', label: 'Coupons', icon: <FiGrid /> },
   { to: '/orders', label: 'Orders', icon: <FiShoppingCart /> },
   { to: '/media', label: 'Media', icon: <FiImage /> }, // added
   { to: '/customers', label: 'Customers', icon: <FiUsers /> },

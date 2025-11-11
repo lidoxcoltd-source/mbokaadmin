@@ -1,0 +1,33 @@
+.create-coupon-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.coupon-form {
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.form-group input, .form-group select {
+  background: var(--surface-color);
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.form-group-inline { display: flex; align-items: center; justify-content: space-between; }
+
+.form-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+@media (max-width: 700px) { .form-row { grid-template-columns: 1fr; } }
