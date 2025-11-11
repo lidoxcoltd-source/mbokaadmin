@@ -16,6 +16,7 @@ import CreateCouponPage from './CreateCouponPage.jsx';
 import CreateAuctionPage from './CreateAuctionPage.jsx';
 import ManageAuctionsPage from './ManageAuctionsPage.jsx';
 import AuctionGroupDetailPage from './AuctionGroupDetailPage.jsx';
+import ManageDropdownTitlesPage from './ManageDropdownTitlesPage.jsx';
 import './theme.css';
 
 function App() {
@@ -41,6 +42,7 @@ function App() {
         <Route path="/media" element={<UploadMedia />} />
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />
         <Route path="/settings" element={<div className="page-placeholder">Settings</div>} />
+        <Route path="/settings/dropdown-titles" element={<ManageDropdownTitlesPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

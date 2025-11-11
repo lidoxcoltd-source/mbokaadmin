@@ -15,7 +15,8 @@ const NAV_ITEMS = [
   { to: '/media', label: 'Media', icon: <FiImage /> }, // added
   { to: '/customers', label: 'Customers', icon: <FiUsers /> },
   { to: '/reports', label: 'Reports', icon: <FiBarChart2 /> },
-  { to: '/settings', label: 'Settings', icon: <FiSettings /> }
+  { to: '/settings', label: 'Settings', icon: <FiSettings /> },
+  { to: '/settings/dropdown-titles', label: 'Dropdown Titles', icon: <FiSettings /> }
 ];
 
 function Sidebar({ collapsed, onToggle, onLogout }) {

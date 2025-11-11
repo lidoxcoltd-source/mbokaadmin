@@ -26,8 +26,9 @@ import './ManageUsers.css';
 import { useAuthContext } from './auth/AuthContext';
 import ConfirmDialog from './components/ConfirmDialog'; // Import the new component
 
-const ROLES = ['admin', 'editor', 'viewer', 'user'];
+const ROLES = ['superadmin', 'admin', 'editor', 'viewer', 'user'];
 const ROLE_HIERARCHY = {
+  superadmin: 4,
   admin: 3,
   editor: 2,
   viewer: 1,
@@ -109,9 +110,12 @@ const RoleChangeDialog = ({ user, currentUserRole, onSave, onCancel }) => {
   const [newRole, setNewRole] = useState(user.role || 'user');
 
   const canChangeTo = (targetRole) => {
-    const adminLevel = ROLE_HIERARCHY[currentUserRole] || 0;
+    const actorLevel = ROLE_HIERARCHY[currentUserRole] || 0;
     const targetLevel = ROLE_HIERARCHY[targetRole] || 0;
-    return adminLevel > targetLevel;
+    // Admins and superadmins can edit roles. Admin cannot promote to superadmin.
+    if (currentUserRole === 'admin' && targetRole === 'superadmin') return false;
+    // Allow changing up to your own level (<=), disallow higher (> actorLevel)
+    return targetLevel <= actorLevel;
   };
 
   return (
@@ -128,7 +132,7 @@ const RoleChangeDialog = ({ user, currentUserRole, onSave, onCancel }) => {
         </select>
         <div className="dialog-actions">
           <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
-          <button type="button" className="btn-primary" onClick={() => onSave(user.id, newRole)}>Save</button>
+          <button type="button" className="btn-primary" onClick={() => onSave(user, newRole)}>Save</button>
         </div>
       </div>
     </div>
@@ -185,6 +189,28 @@ function ManageUsers() {
   }, [debouncedSearchTerm, roleFilter]);
 
   const handleUpdateRole = (user, newRole) => {
+    // Guardrails: only admin/superadmin can edit; admin cannot promote to superadmin; cannot edit users with equal or higher role
+    const actorRole = currentUserRole;
+    const actorLevel = ROLE_HIERARCHY[actorRole] || 0;
+    const targetCurrentLevel = ROLE_HIERARCHY[user.role || 'user'] || 0;
+    const targetNewLevel = ROLE_HIERARCHY[newRole] || 0;
+
+    if (!['admin', 'superadmin'].includes(actorRole)) {
+      alert('You do not have permission to change roles.');
+      return;
+    }
+    if (actorRole === 'admin' && newRole === 'superadmin') {
+      alert('Admins cannot promote to superadmin.');
+      return;
+    }
+    if (targetCurrentLevel >= actorLevel) {
+      alert('You cannot change the role of a user with an equal or higher role.');
+      return;
+    }
+    if (targetNewLevel > actorLevel) {
+      alert('You cannot assign a role higher than your own.');
+      return;
+    }
     setDialog({
       isOpen: true,
       title: 'Change Role',
@@ -294,7 +320,7 @@ function ManageUsers() {
         <RoleChangeDialog
           user={editingUser}
           currentUserRole={currentUserRole}
-          onSave={(userId, newRole) => handleUpdateRole({ id: userId, name: editingUser.name }, newRole)}
+          onSave={(userObj, newRole) => handleUpdateRole(userObj, newRole)}
           onCancel={() => setEditingUser(null)}
         />
       )}
