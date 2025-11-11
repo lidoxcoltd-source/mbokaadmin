@@ -7,6 +7,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  where,
 } from 'firebase/firestore';
 import {
   FiBox,
@@ -23,6 +24,9 @@ import {
   FiArrowRight,
   FiRefreshCcw,
   FiUsers, // + users icon
+  FiShoppingCart,
+  FiClock,
+  FiPercent,
 } from 'react-icons/fi';
 import { db } from './firebaseConfig';
 import { useFirestoreQuery } from './useFirestoreQuery.js';
@@ -62,6 +66,18 @@ function Dashboard() {
   const [users, usersLoading] = useFirestoreQuery(
     useMemo(() => collection(db, 'users'), [])
   );
+  // Recent orders
+  const [recentOrders, recentOrdersLoading] = useFirestoreQuery(
+    useMemo(() => query(collection(db, 'order_tracking'), orderBy('createdAt', 'desc'), limit(5)), [])
+  );
+  // Auctions ending soon (active)
+  const [endingAuctions, endingAuctionsLoading] = useFirestoreQuery(
+    useMemo(() => query(collection(db, 'auctions'), where('isActive', '==', true), orderBy('endTime', 'asc'), limit(5)), [])
+  );
+  // Active coupons expiring soon
+  const [expiringCoupons, expiringCouponsLoading] = useFirestoreQuery(
+    useMemo(() => query(collection(db, 'coupons'), where('active', '==', true), orderBy('expiresAt', 'asc'), limit(5)), [])
+  );
 
   // Media count (separate doc)
   const [mediaCount, setMediaCount] = useState(0);
@@ -83,25 +99,29 @@ function Dashboard() {
     return () => unsub();
   }, []);
 
-  const isLoading = useMemo(
-    () =>
-      productsLoading ||
-      recentProductsLoading ||
-      categoriesLoading ||
-      settingsLoading ||
-      sectionsLoading ||
-      mediaLoading ||
-      usersLoading, // + include users loading
-    [
-      productsLoading,
-      recentProductsLoading,
-      categoriesLoading,
-      settingsLoading,
-      sectionsLoading,
-      mediaLoading,
-      usersLoading, // + dep
-    ]
-  );
+  const isLoading = useMemo(() => (
+    productsLoading ||
+    recentProductsLoading ||
+    categoriesLoading ||
+    settingsLoading ||
+    sectionsLoading ||
+    mediaLoading ||
+    usersLoading ||
+    recentOrdersLoading ||
+    endingAuctionsLoading ||
+    expiringCouponsLoading
+  ), [
+    productsLoading,
+    recentProductsLoading,
+    categoriesLoading,
+    settingsLoading,
+    sectionsLoading,
+    mediaLoading,
+    usersLoading,
+    recentOrdersLoading,
+    endingAuctionsLoading,
+    expiringCouponsLoading
+  ]);
 
   // Safe tag count from settings
   const tagCount = useMemo(() => {
@@ -203,8 +223,29 @@ function Dashboard() {
         icon: FiUsers,
         color: 'var(--color-info)',
       },
+      {
+        label: 'Auctions (active)',
+        value: (endingAuctions || []).length,
+        icon: FiClock,
+        color: 'var(--color-warning)'
+      },
+      {
+        label: 'Coupons (active)',
+        value: (expiringCoupons || []).length,
+        icon: FiPercent,
+        color: 'var(--color-secondary)'
+      },
     ],
-    [products, categories, tagCount, mediaCount, users, onlineUsersCount]
+    [
+      products,
+      categories,
+      tagCount,
+      mediaCount,
+      users,
+      onlineUsersCount,
+      endingAuctions,
+      expiringCoupons,
+    ]
   );
 
   const [refreshing, setRefreshing] = useState(false);
@@ -278,73 +319,138 @@ function Dashboard() {
         ))}
       </section>
 
-      <div className="layout-grid">
-        <div className="main-col">
-          <div className="panel-block">
-            <RecentProducts products={recentProducts} compact />
+      <div className="dashboard-grid">
+        <div className="column">
+          <div className="panel panel--compact">
+            <div className="panel-header"><h3>Recent Orders</h3><button className="link" onClick={()=>navigate('/orders')}>View all</button></div>
+            <ul className="item-list">
+              {(recentOrders || []).length === 0 ? (
+                <li className="empty">No recent orders</li>
+              ) : (
+                (recentOrders || []).map((o) => (
+                  <li key={o.id} className="item-row" onClick={()=>navigate('/orders')}>
+                    <div className="thumb">{o.items?.[0]?.imageUrl ? <img src={o.items[0].imageUrl} alt=""/> : <span className="emoji">🛒</span>}</div>
+                    <div className="meta">
+                      <div className="title">Order #{o.orderId || o.id}</div>
+                      <div className="sub">{o.createdAt ? new Intl.DateTimeFormat().format(o.createdAt.toDate?.() || o.createdAt) : '—'}</div>
+                    </div>
+                    <div className={`badge status-${(o.status||'').toString().toLowerCase().replace(/\s+/g,'-')}`}>{o.status || '—'}</div>
+                    <div className="amount">{new Intl.NumberFormat('en-US',{style:'currency',currency:'TZS', maximumFractionDigits:0}).format(o.amount || 0)}</div>
+                  </li>
+                ))
+              )}
+            </ul>
           </div>
-          <div className="panel-block">
-            <HomepageSections sections={enabledSections} compact />
+
+          <div className="panel panel--compact">
+            <div className="panel-header"><h3>Auctions Ending Soon</h3><button className="link" onClick={()=>navigate('/auctions')}>Manage</button></div>
+            <ul className="item-list">
+              {(endingAuctions || []).length === 0 ? (
+                <li className="empty">No active auctions</li>
+              ) : (
+                (endingAuctions || []).map((a)=>{
+                  let end = a.endTime; if (end && end.toDate) end = end.toDate();
+                  return (
+                    <li key={a.id} className="item-row" onClick={()=>navigate('/auctions')}>
+                      <div className="thumb">{a.productImage ? <img src={a.productImage} alt=""/> : <span className="emoji">🔨</span>}</div>
+                      <div className="meta">
+                        <div className="title">{a.productName || 'Auction item'}</div>
+                        <div className="sub">Ends {end ? new Intl.DateTimeFormat(undefined,{month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(end) : '—'}</div>
+                      </div>
+                      <div className="amount">{a.currentBid ?? a.startingPrice ?? 0}</div>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
+
+          <div className="panel">
+            <div className="panel-header"><h3>Recent Products</h3><button className="link" onClick={()=>navigate('/products')}>View all</button></div>
+            <div className="panel-body">
+              <RecentProducts products={recentProducts} compact />
+            </div>
           </div>
         </div>
 
-        <aside className="side-col">
-          <div className="stack-vertical">
-            <div className="mini-card">
-              <h3>Health</h3>
+        <div className="column">
+          <div className="panel">
+            <div className="panel-header"><h3>Expiring Coupons</h3><button className="link" onClick={()=>navigate('/coupons')}>Manage</button></div>
+            <ul className="item-list">
+              {(expiringCoupons || []).length === 0 ? (
+                <li className="empty">No active coupons</li>
+              ) : (
+                (expiringCoupons || []).map((c)=>{
+                  let ex = c.expiresAt; if (ex && ex.toDate) ex = ex.toDate();
+                  return (
+                    <li key={c.id} className="item-row" onClick={()=>navigate('/coupons')}>
+                      <div className="thumb"><span className="emoji">🏷️</span></div>
+                      <div className="meta">
+                        <div className="title">{c.code || c.name || 'Coupon'}</div>
+                        <div className="sub">Expires {ex ? new Intl.DateTimeFormat().format(ex) : '—'}</div>
+                      </div>
+                      <div className="badge">{c.type || (c.percent ? 'percent' : 'flat')}</div>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+          </div>
+
+          <div className="panel">
+            <div className="panel-header"><h3>Homepage Sections</h3><button className="link" onClick={()=>navigate('/sections')}>Edit</button></div>
+            <div className="panel-body">
+              <HomepageSections sections={enabledSections} compact />
+            </div>
+          </div>
+
+          <div className="panel">
+            <div className="panel-header"><h3>Latest Users</h3><button className="link" onClick={()=>navigate('/customers')}>View all</button></div>
+            <ul className="item-list">
+              {(users || []).slice().sort((a,b)=>{
+                const ad = a.createdAt?.toDate ? a.createdAt.toDate().getTime():0;
+                const bd = b.createdAt?.toDate ? b.createdAt.toDate().getTime():0;
+                return bd - ad;
+              }).slice(0,5).map(u => (
+                <li key={u.id} className="item-row" onClick={()=>navigate('/customers')}>
+                  <div className="thumb">{u.photoURL ? <img src={u.photoURL} alt=""/> : <span className="emoji">👤</span>}</div>
+                  <div className="meta">
+                    <div className="title">{u.name || 'User'}</div>
+                    <div className="sub">{u.email || ''}</div>
+                  </div>
+                  <div className="badge role">{u.role || 'user'}</div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="panel">
+            <div className="panel-header"><h3>Store Health</h3></div>
+            <div className="panel-body">
               <ul className="mini-list">
                 <li>
                   Low stock: <strong>{lowStockCount}</strong>
                   {lowStockCount > 0 && (
-                    <button
-                      className="inline-btn"
-                      onClick={() => navigate('/products')}
-                      title="View low stock"
-                    >
-                      Review <FiArrowRight />
-                    </button>
+                    <button className="inline-btn" onClick={()=>navigate('/products')} title="View low stock">Review <FiArrowRight /></button>
                   )}
                 </li>
-                <li>
-                  Missing images: <strong>{productsWithoutImage}</strong>
-                </li>
-                <li>
-                  Top categories:{' '}
-                  {topCategories.length
-                    ? topCategories
-                        .map(([n, c]) => `${n} (${c})`)
-                        .join(', ')
-                    : '—'}
-                </li>
+                <li>Missing images: <strong>{productsWithoutImage}</strong></li>
+                <li>Top categories: {topCategories.length ? topCategories.map(([n,c])=>`${n} (${c})`).join(', ') : '—'}</li>
               </ul>
-            </div>
-
-            {lowStockCount > 0 && (
-              <div className="alert-card warn">
-                <FiAlertTriangle /> Restock {lowStockCount} items soon.
-              </div>
-            )}
-            {productsWithoutImage > 0 && (
-              <div className="alert-card info">
-                <FiImage /> Add images: {productsWithoutImage} products.
-              </div>
-            )}
-
-            <div className="mini-card">
-              <h3>
-                <FiTrendingUp /> Tips
-              </h3>
-              <p className="tip-text">
-                Improve product CTR by fixing low stock and missing images
-                first.
-              </p>
-            </div>
-
-            <div className="mini-card">
-              <QuickActions dense />
+              {lowStockCount > 0 && (
+                <div className="alert-card warn"><FiAlertTriangle /> Restock {lowStockCount} items soon.</div>
+              )}
+              {productsWithoutImage > 0 && (
+                <div className="alert-card info"><FiImage /> Add images: {productsWithoutImage} products.</div>
+              )}
             </div>
           </div>
-        </aside>
+
+          <div className="panel">
+            <div className="panel-header"><h3>Quick Actions</h3></div>
+            <div className="panel-body"><QuickActions dense /></div>
+          </div>
+        </div>
       </div>
 
       {lowStockCount > 0 && (
