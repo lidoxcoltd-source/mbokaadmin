@@ -13,6 +13,9 @@ import ManageCategories from './ManageCategories.jsx'; // Import the new compone
 import ManageHomepageSections from './ManageHomepageSections.jsx';
 import CouponsListPage from './CouponsListPage.jsx';
 import CreateCouponPage from './CreateCouponPage.jsx';
+import CreateAuctionPage from './CreateAuctionPage.jsx';
+import ManageAuctionsPage from './ManageAuctionsPage.jsx';
+import AuctionGroupDetailPage from './AuctionGroupDetailPage.jsx';
 import './theme.css';
 
 function App() {
@@ -31,6 +34,9 @@ function App() {
   <Route path="/coupons" element={<CouponsListPage />} />
   <Route path="/coupons/new" element={<CreateCouponPage />} />
   <Route path="/coupons/edit/:couponId" element={<CreateCouponPage />} />
+  <Route path="/auctions" element={<ManageAuctionsPage />} />
+  <Route path="/auctions/new" element={<CreateAuctionPage />} />
+  <Route path="/auctions/group/:groupName" element={<AuctionGroupDetailPage />} />
         <Route path="/customers" element={<ManageUsers />} />
         <Route path="/media" element={<UploadMedia />} />
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />

@@ -10,6 +10,8 @@ const NAV_ITEMS = [
   { to: '/sections', label: 'Homepage Sections', icon: <FiLayout /> },
   { to: '/coupons', label: 'Coupons', icon: <FiGrid /> },
   { to: '/orders', label: 'Orders', icon: <FiShoppingCart /> },
+  { to: '/auctions', label: 'Manage Auctions', icon: <FiGrid /> },
+  { to: '/auctions/new', label: 'Create Auction', icon: <FiGrid /> },
   { to: '/media', label: 'Media', icon: <FiImage /> }, // added
   { to: '/customers', label: 'Customers', icon: <FiUsers /> },
   { to: '/reports', label: 'Reports', icon: <FiBarChart2 /> },
