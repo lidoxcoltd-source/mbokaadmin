@@ -1,0 +1,255 @@
+/* ManageHomepageSections styles */
+
+.manage-sections-page {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.manage-sections-page .page-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.manage-sections-page .page-header h1 {
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.2;
+}
+
+.panel {
+	background: var(--surface-color);
+	border: 1px solid var(--border-color);
+	border-radius: 10px;
+	padding: 10px 12px;
+}
+
+.search-bar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.search-bar input {
+	flex: 1;
+	min-width: 240px;
+	background: var(--surface-color);
+	color: var(--text-color);
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+	padding: 8px 10px;
+}
+
+.loading-state {
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	color: var(--muted-text-color);
+}
+
+.section-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.section-card {
+	display: grid;
+	grid-template-columns: 28px 1fr auto;
+	align-items: center;
+	gap: 10px;
+	background: var(--surface-color);
+	color: var(--text-color);
+	border: 1px solid var(--border-color);
+	border-radius: 10px;
+	padding: 10px 12px;
+	transition: box-shadow 120ms ease, transform 120ms ease;
+}
+
+.section-card:hover {
+	box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+
+.drag-handle {
+	display: grid;
+	place-items: center;
+	color: var(--muted-text-color);
+	cursor: grab;
+}
+
+.drag-handle:active {
+	cursor: grabbing;
+}
+
+.section-details {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.section-title {
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.section-tag {
+	font-size: 12px;
+	color: var(--muted-text-color);
+}
+
+.section-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.section-actions button {
+	background: transparent;
+	border: 1px solid var(--border-color);
+	color: var(--text-color);
+	border-radius: 6px;
+	width: 32px;
+	height: 32px;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+}
+
+.section-actions button:hover {
+	background: rgba(255,255,255,0.03);
+}
+
+/* Toggle Switch */
+.switch {
+	position: relative;
+	display: inline-block;
+	width: 44px;
+	height: 24px;
+}
+
+.switch input { display: none; }
+
+.switch .slider {
+	position: absolute;
+	cursor: pointer;
+	top: 0; left: 0; right: 0; bottom: 0;
+	background-color: #94a3b8; /* slate-400 */
+	transition: 0.2s;
+	border-radius: 999px;
+}
+
+.switch .slider:before {
+	position: absolute;
+	content: "";
+	height: 18px;
+	width: 18px;
+	left: 3px;
+	top: 3px;
+	background-color: white;
+	transition: 0.2s;
+	border-radius: 50%;
+}
+
+.switch input:checked + .slider {
+	background-color: var(--color-primary);
+}
+
+.switch input:checked + .slider:before {
+	transform: translateX(20px);
+}
+
+/* Dialog */
+.dialog-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgba(0,0,0,0.5);
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	z-index: 1000;
+}
+
+.dialog-box {
+	width: 100%;
+	max-width: 520px;
+	background: var(--surface-color);
+	color: var(--text-color);
+	border: 1px solid var(--border-color);
+	border-radius: 12px;
+	padding: 14px 16px;
+}
+
+.dialog-box h3 {
+	margin: 0 0 10px 0;
+	font-size: 16px;
+}
+
+.form-group {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin-bottom: 10px;
+}
+
+.form-group label {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--muted-text-color);
+}
+
+.form-group input,
+.form-group select {
+	background: var(--surface-color);
+	color: var(--text-color);
+	border: 1px solid var(--border-color);
+	border-radius: 6px;
+	padding: 8px 10px;
+	font-size: 14px;
+}
+
+.form-group-inline {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.dialog-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 12px;
+}
+
+.btn-secondary {
+	background: transparent;
+	border: 1px solid var(--border-color);
+	color: var(--text-color);
+	border-radius: 6px;
+	padding: 8px 12px;
+	cursor: pointer;
+}
+
+.btn-secondary:hover {
+	background: rgba(255,255,255,0.03);
+}
+
+@media (max-width: 700px) {
+	.section-card {
+		grid-template-columns: 22px 1fr;
+		grid-auto-rows: auto;
+		gap: 8px;
+	}
+	.section-actions {
+		grid-column: 1 / -1;
+		justify-content: flex-end;
+	}
+}
+
+/* Subtle visual while dragging (library sets inline styles; this is complementary) */
+[data-rbd-draggable-id] {
+	will-change: transform;
+}
+[data-rbd-drag-handle-context-id] {
+	touch-action: none;
+}

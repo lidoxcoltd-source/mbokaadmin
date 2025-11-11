@@ -9,12 +9,14 @@ import ManageUsers from './ManageUsers.jsx';
 import LoginPage from './LoginPage.jsx';
 import UploadMedia from './UploadMedia.jsx';
 import PrivateRoute from './routes/PrivateRoute.jsx';
+import ManageCategories from './ManageCategories.jsx'; // Import the new component
+import ManageHomepageSections from './ManageHomepageSections.jsx';
 import './theme.css';
 
 function App() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} /> 
+      <Route path="/login" element={<LoginPage />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
@@ -22,6 +24,8 @@ function App() {
         <Route path="/products/new" element={<ProductForm />} />
         <Route path="/products/edit/:productId" element={<ProductForm />} />
         <Route path="/orders" element={<ManageOrders />} />
+        <Route path="/categories" element={<ManageCategories />} /> {/* Add the new route */}
+        <Route path="/sections" element={<ManageHomepageSections />} />
         <Route path="/customers" element={<ManageUsers />} />
         <Route path="/media" element={<UploadMedia />} />
         <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />

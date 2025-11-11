@@ -1,11 +1,13 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage } from 'react-icons/fi';
+import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout } from 'react-icons/fi';
 import './Sidebar.css';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: <FiGrid /> },
   { to: '/products', label: 'Products', icon: <FiPackage /> },
+  { to: '/categories', label: 'Categories', icon: <FiGrid /> },
+  { to: '/sections', label: 'Homepage Sections', icon: <FiLayout /> },
   { to: '/orders', label: 'Orders', icon: <FiShoppingCart /> },
   { to: '/media', label: 'Media', icon: <FiImage /> }, // added
   { to: '/customers', label: 'Customers', icon: <FiUsers /> },
