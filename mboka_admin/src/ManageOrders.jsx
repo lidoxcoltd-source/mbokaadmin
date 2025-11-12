@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, where, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, where, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, arrayUnion, Timestamp } from 'firebase/firestore';
 import { FiPackage, FiSearch, FiChevronDown, FiPhone, FiMessageSquare, FiMail } from 'react-icons/fi';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import './ManageOrders.css';
@@ -41,7 +41,7 @@ const StatCard = ({ title, value, icon, color, isLoading }) => (
   </div>
 );
 
-const OrderCard = ({ order }) => {
+const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { icon, color } = STATUS_STYLES[order.status] || { icon: '❓', color: '#9E9E9E' };
 
@@ -52,7 +52,7 @@ const OrderCard = ({ order }) => {
 
     const newEvent = {
       status: nextStatus,
-      timestamp: serverTimestamp(),
+      timestamp: Timestamp.now(),
       userId: 'admin', // Replace with actual admin user ID
       note: 'Status updated by seller',
     };
@@ -61,11 +61,11 @@ const OrderCard = ({ order }) => {
       await updateDoc(doc(db, 'order_tracking', order.id), {
         status: nextStatus,
         updatedAt: serverTimestamp(),
-        trackingEvents: [...(order.trackingEvents || []), newEvent],
+        trackingEvents: arrayUnion(newEvent),
       });
     } catch (error) {
       console.error("Failed to advance status:", error);
-      alert('Failed to update order status.');
+      alert(`Failed to update order status: ${error?.message || 'Unknown error'}`);
     }
   };
 
@@ -78,7 +78,7 @@ const OrderCard = ({ order }) => {
 
     const newEvent = {
       status: 'Cancelled',
-      timestamp: serverTimestamp(),
+      timestamp: Timestamp.now(),
       userId: 'admin',
       note: 'Order cancelled by seller',
     };
@@ -87,11 +87,11 @@ const OrderCard = ({ order }) => {
       await updateDoc(doc(db, 'order_tracking', order.id), {
         status: 'Cancelled',
         updatedAt: serverTimestamp(),
-        trackingEvents: [...(order.trackingEvents || []), newEvent],
+        trackingEvents: arrayUnion(newEvent),
       });
     } catch (error) {
       console.error("Failed to cancel order:", error);
-      alert('Failed to cancel order.');
+      alert(`Failed to cancel order: ${error?.message || 'Unknown error'}`);
     }
   };
 
@@ -110,6 +110,19 @@ const OrderCard = ({ order }) => {
   return (
     <div className="order-card">
       <div className="order-card-header" onClick={() => setIsExpanded(!isExpanded)}>
+        {selectable && (
+          <input
+            type="checkbox"
+            checked={selected}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => {
+              e.stopPropagation();
+              onToggleSelect?.(order.id, e.target.checked);
+            }}
+            title="Select order"
+            style={{ marginRight: 10 }}
+          />
+        )}
         <div className="order-card-icon" style={{ backgroundColor: `${color}20` }}>
           {order.items?.[0]?.imageUrl ? (
             <img src={order.items[0].imageUrl} alt="product" className="order-item-image" />
@@ -189,6 +202,8 @@ const OrderCard = ({ order }) => {
 const OrderListTab = ({ status, searchTerm, sortOption }) => {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const selectAllRef = useRef(null);
 
   useEffect(() => {
     setLoading(true);
@@ -206,6 +221,13 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const fetchedOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       setOrders(fetchedOrders);
+      // Prune selections to only currently visible orders
+      setSelectedIds(prev => {
+        const next = new Set();
+        const visible = new Set(fetchedOrders.map(o => o.id));
+        prev.forEach(id => { if (visible.has(id)) next.add(id); });
+        return next;
+      });
       setLoading(false);
     }, (error) => {
       console.error("Error fetching orders:", error);
@@ -214,6 +236,14 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
 
     return () => unsubscribe();
   }, [status, searchTerm, sortOption]);
+
+  // Keep the select-all checkbox indeterminate state in sync (must be before any early returns)
+  useEffect(() => {
+    if (!selectAllRef.current) return;
+    const all = orders.length;
+    const sel = selectedIds.size;
+    selectAllRef.current.indeterminate = sel > 0 && sel < all;
+  }, [orders.length, selectedIds.size]);
 
   if (loading) {
     return <div className="loading-state">Loading orders...</div>;
@@ -230,7 +260,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
 
   // NEW: bulk delete for completed tabs
   const isCompletedTab = status === 'Delivered' || status === 'Cancelled';
-  const handleBulkDelete = async () => {
+  const handleBulkDeleteAll = async () => {
     if (!isCompletedTab) return;
     if (!window.confirm(`Delete all ${status} orders currently listed (${orders.length})? This cannot be undone.`)) return;
     try {
@@ -244,16 +274,90 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     }
   };
 
+  // NEW: selection + delete selected
+  const toggleSelect = (id, checked) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+
+  const selectAllVisible = () => {
+    setSelectedIds(new Set(orders.map(o => o.id)));
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0) return;
+    if (!isCompletedTab) {
+      alert('Only Delivered or Cancelled orders can be deleted.');
+      return;
+    }
+    const count = selectedIds.size;
+    if (!window.confirm(`Delete ${count} selected ${status} order${count > 1 ? 's' : ''}? This cannot be undone.`)) return;
+    try {
+      const ids = Array.from(selectedIds);
+      await Promise.all(ids.map(id => deleteDoc(doc(db, 'order_tracking', id))));
+      setSelectedIds(new Set());
+    } catch (e) {
+      console.error('Delete selected failed:', e);
+      alert('Some deletions may have failed. Check console for details.');
+    }
+  };
+
   return (
     <div className="order-list">
-      {isCompletedTab && orders.length > 0 && (
-        <div className="list-bulk-actions" style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-          <button className="btn-danger" onClick={handleBulkDelete}>
-            Delete All {status} Orders ({orders.length})
-          </button>
+      {(orders.length > 0) && (
+        <div className="list-bulk-actions" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input
+              type="checkbox"
+              ref={selectAllRef}
+              checked={orders.length > 0 && selectedIds.size === orders.length}
+              onChange={(e) => {
+                if (selectedIds.size === orders.length) clearSelection(); else selectAllVisible();
+              }}
+              title="Select all"
+            />
+            <span style={{ fontSize: 14 }}>
+              {selectedIds.size > 0 ? `${selectedIds.size} selected` : 'Select orders'}
+            </span>
+            {selectedIds.size > 0 && (
+              <button className="btn-secondary" onClick={clearSelection}>Clear</button>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="btn-danger"
+              disabled={selectedIds.size === 0 || !isCompletedTab}
+              title={
+                selectedIds.size === 0
+                  ? 'Select orders to delete'
+                  : (!isCompletedTab ? 'Only Delivered or Cancelled orders can be deleted' : 'Delete selected orders')
+              }
+              onClick={handleDeleteSelected}
+            >
+              Delete Selected
+            </button>
+            {isCompletedTab && (
+              <button className="btn-danger" onClick={handleBulkDeleteAll}>
+                Delete All {status} ({orders.length})
+              </button>
+            )}
+          </div>
         </div>
       )}
-      {orders.map(order => <OrderCard key={order.id} order={order} />)}
+      {orders.map(order => (
+        <OrderCard
+          key={order.id}
+          order={order}
+          selectable={true}
+          selected={selectedIds.has(order.id)}
+          onToggleSelect={toggleSelect}
+        />
+      ))}
     </div>
   );
 };
