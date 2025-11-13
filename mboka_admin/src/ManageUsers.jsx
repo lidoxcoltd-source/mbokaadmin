@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { db } from './firebaseConfig';
 import {
   collection,
@@ -10,6 +10,7 @@ import {
   updateDoc,
   deleteDoc,
   limit,
+  serverTimestamp,
 } from 'firebase/firestore';
 import {
   FiUsers,
@@ -44,16 +45,18 @@ const useDebounce = (value, delay) => {
   return debouncedValue;
 };
 
-const UserCard = ({ user, currentUserRole, onUpdateRole, onToggleBan, onDeleteUser }) => {
+const UserCard = ({ user, currentUserRole, onUpdateRole, onToggleBan, onDeleteUser, onToggleDeactivate }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const { name, email, photoURL, createdAt, role = 'user', isBanned = false } = user;
+  const { name, email, photoURL, createdAt, role = 'user', isBanned = false, isDeleted = false, deletedAt } = user;
 
   const canPerformAction = useMemo(() => {
     const adminLevel = ROLE_HIERARCHY[currentUserRole] || 0;
     const userLevel = ROLE_HIERARCHY[role] || 0;
     return adminLevel > userLevel;
   }, [currentUserRole, role]);
+  const roleActionDisabled = !canPerformAction || isDeleted;
+  const banActionDisabled = !canPerformAction || isDeleted;
 
   const handleMenuToggle = (e) => {
     e.stopPropagation();
@@ -81,14 +84,19 @@ const UserCard = ({ user, currentUserRole, onUpdateRole, onToggleBan, onDeleteUs
           </button>
           {isMenuOpen && (
             <div className="action-menu">
-              <button type="button" onClick={() => onUpdateRole(user)} disabled={!canPerformAction}>
+              <button type="button" onClick={() => onUpdateRole(user)} disabled={roleActionDisabled} title={isDeleted ? 'Disabled for deactivated users' : undefined}>
                 <FiEdit /> Change Role
               </button>
-              <button type="button" onClick={() => onToggleBan(user)} disabled={!canPerformAction}>
+              <button type="button" onClick={() => onToggleBan(user)} disabled={banActionDisabled} title={isDeleted ? 'Disabled for deactivated users' : undefined}>
                 {isBanned ? <FiCheckCircle /> : <FiSlash />} {isBanned ? 'Unban' : 'Ban'}
               </button>
-              <button type="button" className="delete" onClick={() => onDeleteUser(user)} disabled={!canPerformAction}>
-                <FiTrash2 /> Delete
+              <button
+                type="button"
+                className={isDeleted ? 'restore' : 'delete'}
+                onClick={() => onToggleDeactivate(user)}
+                disabled={!canPerformAction}
+              >
+                {isDeleted ? <FiCheckCircle /> : <FiTrash2 />} {isDeleted ? 'Restore' : 'Deactivate'}
               </button>
             </div>
           )}
@@ -100,6 +108,11 @@ const UserCard = ({ user, currentUserRole, onUpdateRole, onToggleBan, onDeleteUs
           <p><strong>Joined:</strong> {createdAt ? new Intl.DateTimeFormat().format(createdAt.toDate()) : 'N/A'}</p>
           <p><strong>User ID:</strong> {user.id}</p>
           {isBanned && <p className="banned-status">This user is currently banned.</p>}
+          {isDeleted && (
+            <p className="deleted-status">
+              Account deactivated{deletedAt ? ` at ${new Intl.DateTimeFormat().format(deletedAt.toDate())}` : ''}.
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -145,8 +158,19 @@ function ManageUsers() {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All'); // All | Active | Deactivated
   const [editingUser, setEditingUser] = useState(null);
   const [dialog, setDialog] = useState({ isOpen: false, title: '', message: '', onConfirm: () => {} });
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
+  const toastTimer = useRef(null);
+
+  const showToast = (message, type = 'success', duration = 3000) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    setToast({ visible: true, message, type });
+    toastTimer.current = setTimeout(() => {
+      setToast((t) => ({ ...t, visible: false }));
+    }, duration);
+  };
 
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const { user: currentUser } = useAuthContext();
@@ -162,6 +186,11 @@ function ManageUsers() {
       constraints.push(where('role', '==', roleFilter));
     }
 
+    // Status filter: Deactivated can be filtered server-side; Active is filtered client-side to include docs without isDeleted
+    if (statusFilter === 'Deactivated') {
+      constraints.push(where('isDeleted', '==', true));
+    }
+
     if (debouncedSearchTerm) {
       constraints.push(where('name', '>=', debouncedSearchTerm));
       constraints.push(where('name', '<=', debouncedSearchTerm + '\uf8ff'));
@@ -175,7 +204,10 @@ function ManageUsers() {
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const fetchedUsers = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        let fetchedUsers = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (statusFilter === 'Active') {
+          fetchedUsers = fetchedUsers.filter((u) => !u.isDeleted);
+        }
         setUsers(fetchedUsers);
         setLoading(false);
       },
@@ -186,7 +218,7 @@ function ManageUsers() {
     );
 
     return () => unsubscribe();
-  }, [debouncedSearchTerm, roleFilter]);
+  }, [debouncedSearchTerm, roleFilter, statusFilter]);
 
   const handleUpdateRole = (user, newRole) => {
     // Guardrails: only admin/superadmin can edit; admin cannot promote to superadmin; cannot edit users with equal or higher role
@@ -196,19 +228,19 @@ function ManageUsers() {
     const targetNewLevel = ROLE_HIERARCHY[newRole] || 0;
 
     if (!['admin', 'superadmin'].includes(actorRole)) {
-      alert('You do not have permission to change roles.');
+      showToast('You do not have permission to change roles.', 'warn');
       return;
     }
     if (actorRole === 'admin' && newRole === 'superadmin') {
-      alert('Admins cannot promote to superadmin.');
+      showToast('Admins cannot promote to superadmin.', 'warn');
       return;
     }
     if (targetCurrentLevel >= actorLevel) {
-      alert('You cannot change the role of a user with an equal or higher role.');
+      showToast('You cannot change the role of a user with an equal or higher role.', 'warn');
       return;
     }
     if (targetNewLevel > actorLevel) {
-      alert('You cannot assign a role higher than your own.');
+      showToast('You cannot assign a role higher than your own.', 'warn');
       return;
     }
     setDialog({
@@ -219,10 +251,10 @@ function ManageUsers() {
         try {
           await updateDoc(doc(db, 'users', user.id), { role: newRole });
           setEditingUser(null);
+          showToast('Role updated successfully.', 'success');
         } catch (error) {
           console.error("Failed to update role:", error);
-          // Replace alert with a toast notification in a real app
-          alert('Failed to update role.');
+          showToast('Failed to update role.', 'error');
         }
         setDialog({ isOpen: false });
       },
@@ -238,27 +270,33 @@ function ManageUsers() {
       onConfirm: async () => {
         try {
           await updateDoc(doc(db, 'users', user.id), { isBanned: newBanStatus });
+          showToast(newBanStatus ? 'User banned.' : 'User unbanned.', 'success');
         } catch (error) {
           console.error("Failed to update ban status:", error);
-          alert('Failed to update ban status.');
+          showToast('Failed to update ban status.', 'error');
         }
         setDialog({ isOpen: false });
       },
     });
   };
 
-  const handleDeleteUser = (user) => {
+  const handleToggleDeactivate = (user) => {
+    const willDeactivate = !user.isDeleted;
     setDialog({
       isOpen: true,
-      title: 'Delete User',
-      message: `Are you sure you want to delete "${user.name}"? This cannot be undone.`,
+      title: willDeactivate ? 'Deactivate User' : 'Restore User',
+      message: willDeactivate
+        ? `Deactivate (soft delete) "${user.name}"? They will be signed out and cannot log in until restored.`
+        : `Restore "${user.name}" and allow login access again?`,
       onConfirm: async () => {
         try {
-          await deleteDoc(doc(db, 'users', user.id));
-          alert('User document deleted. Auth user must be deleted separately.');
+          await updateDoc(doc(db, 'users', user.id), willDeactivate
+            ? { isDeleted: true, deletedAt: serverTimestamp(), restoredAt: null }
+            : { isDeleted: false, restoredAt: serverTimestamp() });
+          showToast(willDeactivate ? 'User deactivated.' : 'User restored.', 'success');
         } catch (error) {
-          console.error("Failed to delete user:", error);
-          alert('Failed to delete user.');
+          console.error('Failed to toggle deactivation:', error);
+          showToast('Failed to update user deletion state.', 'error');
         }
         setDialog({ isOpen: false });
       },
@@ -288,6 +326,11 @@ function ManageUsers() {
               <option value="All">All Roles</option>
               {ROLES.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
             </select>
+            <select style={{ marginLeft: 8 }} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+              <option value="All">All Statuses</option>
+              <option value="Active">Only Active</option>
+              <option value="Deactivated">Only Deactivated</option>
+            </select>
           </div>
         </div>
       </div>
@@ -309,7 +352,8 @@ function ManageUsers() {
                 currentUserRole={currentUserRole}
                 onUpdateRole={() => setEditingUser(user)}
                 onToggleBan={handleToggleBan}
-                onDeleteUser={handleDeleteUser}
+                onDeleteUser={() => { /* legacy; not used */ }}
+                onToggleDeactivate={handleToggleDeactivate}
               />
             ))}
           </div>
@@ -332,6 +376,25 @@ function ManageUsers() {
         onConfirm={dialog.onConfirm}
         onCancel={() => setDialog({ isOpen: false })}
       />
+
+      {toast.visible && (
+        <div
+          className={`toast ${toast.type}`}
+          style={{
+            position: 'fixed',
+            right: 16,
+            bottom: 16,
+            padding: '10px 14px',
+            borderRadius: 8,
+            color: toast.type === 'error' ? '#721c24' : toast.type === 'warn' ? '#664d03' : '#0f5132',
+            backgroundColor: toast.type === 'error' ? '#f8d7da' : toast.type === 'warn' ? '#fff3cd' : '#d1e7dd',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+            zIndex: 1000,
+          }}
+        >
+          {toast.message}
+        </div>
+      )}
     </div>
   );
 }
