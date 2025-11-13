@@ -4,8 +4,8 @@
 
 .sidebar {
   width: 252px;
-  background: var(--color-surface);
-  color: var(--color-text);
+  background: var(--surface-color);
+  color: var(--text-color);
   display: flex;
   flex-direction: column;
   padding: 1rem;
@@ -13,7 +13,7 @@
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 100;
-  border-right: 1px solid var(--color-border);
+  border-right: 1px solid var(--border-color);
 }
 
 .sidebar.collapsed {
@@ -33,7 +33,7 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-md);
-  background: var(--gradient-primary);
+  background: var(--color-primary);
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -62,9 +62,9 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-muted);
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  color: var(--muted-text-color);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -89,11 +89,11 @@
   align-items: center;
   gap: 1rem;
   padding: 0.75rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   text-decoration: none;
   font-size: 1rem;
   font-weight: 500;
-  color: var(--color-muted);
+  color: var(--muted-text-color);
   white-space: nowrap;
   transition: background 0.2s, color 0.2s;
 }
@@ -108,14 +108,14 @@
 }
 
 .nav-item:hover {
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--bg-color);
+  color: var(--text-color);
 }
 
 .nav-item.active {
   background: var(--color-primary);
-  color: var(--color-text);
-  box-shadow: 0 4px 10px -2px rgba(37, 99, 235, 0.3);
+  color: #fff;
+  box-shadow: 0 4px 10px -2px var(--color-primary-accent);
 }
 
 .sidebar-footer {

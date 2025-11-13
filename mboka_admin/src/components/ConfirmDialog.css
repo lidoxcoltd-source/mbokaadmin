@@ -12,10 +12,10 @@
 }
 
 .dialog-box {
-  background: var(--color-background);
+  background: var(--surface-color);
   padding: 2rem;
-  border-radius: var(--border-radius-lg);
-  box-shadow: var(--shadow-xl);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
   width: 100%;
   max-width: 400px;
   border-top: 4px solid var(--color-primary);
@@ -24,12 +24,12 @@
 .dialog-box h3 {
   margin-top: 0;
   font-size: 1.25rem;
-  color: var(--color-text-primary);
+  color: var(--text-color);
 }
 
 .dialog-box p {
   margin: 1rem 0;
-  color: var(--color-text-secondary);
+  color: var(--muted-text-color);
 }
 
 .dialog-actions {
@@ -45,5 +45,5 @@
 }
 
 .btn-danger:hover {
-  background-color: var(--color-danger-dark);
+  filter: brightness(1.1);
 }

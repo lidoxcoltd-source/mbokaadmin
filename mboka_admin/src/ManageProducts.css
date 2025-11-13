@@ -39,17 +39,17 @@
 .search-icon, .filter-icon {
   position: absolute;
   left: 1rem;
-  color: var(--color-muted);
+  color: var(--muted-text-color);
 }
 
 .search-bar input, .category-filter select {
   width: 100%;
   padding: 0.85rem 1rem 0.85rem 3rem; /* Add left padding for icon */
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   font-size: 1rem;
-  background-color: var(--color-surface);
-  color: var(--color-text);
+  background-color: var(--surface-color);
+  color: var(--text-color);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -62,7 +62,7 @@
 .select-arrow {
   position: absolute;
   right: 1rem;
-  color: var(--color-muted);
+  color: var(--muted-text-color);
   pointer-events: none;
 }
 
@@ -75,13 +75,13 @@
 .product-table th, .product-table td {
   padding: 1rem;
   text-align: left;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--border-color);
   vertical-align: middle;
 }
 
 .product-table thead th {
-  background-color: #f9fafb; /* A very light gray */
-  color: var(--color-muted);
+  background-color: var(--bg-color);
+  color: var(--muted-text-color);
   font-weight: 600;
   font-size: 0.8rem;
   text-transform: uppercase;
@@ -89,13 +89,13 @@
 }
 
 .product-table tbody tr:hover {
-  background-color: #fcfdff;
+  background-color: var(--bg-color);
 }
 
 .col-image img {
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-sm);
   object-fit: cover;
 }
 
@@ -114,7 +114,7 @@
   border: none;
   padding: 0.5rem;
   cursor: pointer;
-  color: var(--color-muted);
+  color: var(--muted-text-color);
   transition: color 0.2s;
 }
 .action-btn:hover {
@@ -143,7 +143,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: #ccc;
+  background-color: var(--muted-text-color);
   transition: .4s;
   border-radius: 24px;
 }
@@ -169,16 +169,16 @@ input:checked + .slider:before {
 .loading-row {
   text-align: center;
   padding: 2rem;
-  color: var(--color-muted);
+  color: var(--muted-text-color);
 }
 .empty-state {
   text-align: center;
   padding: 4rem 2rem;
-  color: var(--color-muted);
+  color: var(--muted-text-color);
 }
 .empty-state h3 {
   margin-top: 1.5rem;
-  color: var(--color-text);
+  color: var(--text-color);
 }
 .empty-state p {
   max-width: 300px;

@@ -16,14 +16,13 @@ import {
   FiImage,
   FiLoader,
   FiPlus,
-  FiTrendingUp,
   FiAlertTriangle,
   FiList,
   FiSettings,
   FiPackage,
   FiArrowRight,
   FiRefreshCcw,
-  FiUsers, // + users icon
+  FiUsers,
   FiShoppingCart,
   FiClock,
   FiPercent,
@@ -34,6 +33,7 @@ import { HomepageSections } from './HomepageSections.jsx';
 import { StatCard } from './StatCard.jsx';
 import { RecentProducts } from './RecentProducts.jsx';
 import { QuickActions } from './QuickActions.jsx';
+import { CategoryChart } from './CategoryChart.jsx';
 import './Dashboard.css';
 
 function Dashboard() {
@@ -63,19 +63,15 @@ function Dashboard() {
   const [sections, sectionsLoading] = useFirestoreQuery(
     useMemo(() => query(collection(db, 'sections'), orderBy('order')), [])
   );
-  // + Users query
   const [users, usersLoading] = useFirestoreQuery(
     useMemo(() => collection(db, 'users'), [])
   );
-  // Recent orders
   const [recentOrders, recentOrdersLoading] = useFirestoreQuery(
     useMemo(() => query(collection(db, 'order_tracking'), orderBy('createdAt', 'desc'), limit(5)), [])
   );
-  // Auctions ending soon (active)
   const [endingAuctions, endingAuctionsLoading] = useFirestoreQuery(
     useMemo(() => query(collection(db, 'auctions'), where('isActive', '==', true), orderBy('endTime', 'asc'), limit(5)), [])
   );
-  // Active coupons expiring soon
   const [expiringCoupons, expiringCouponsLoading] = useFirestoreQuery(
     useMemo(() => query(collection(db, 'coupons'), where('active', '==', true), orderBy('expiresAt', 'asc'), limit(5)), [])
   );
@@ -124,7 +120,6 @@ function Dashboard() {
     expiringCouponsLoading
   ]);
 
-  // Safe tag count from settings
   const tagCount = useMemo(() => {
     let count = 0;
     for (const docLike of settingsDocs || []) {
@@ -173,10 +168,9 @@ function Dashboard() {
         (p?.category ?? p?.categoryName ?? 'Uncategorized').toString();
       map.set(c, (map.get(c) || 0) + 1);
     }
-    return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+    return [...map.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 5);
   }, [products]);
 
-  // + Compute active users (lastSeen within 5 minutes if available)
   const onlineUsersCount = useMemo(() => {
     const now = Date.now();
     const windowMs = 5 * 60 * 1000;
@@ -252,7 +246,6 @@ function Dashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const handleRefresh = () => {
     setRefreshing(true);
-    // Let live queries refresh; just show a short spinner
     const id = setTimeout(() => setRefreshing(false), 600);
     return () => clearTimeout(id);
   };
@@ -267,8 +260,8 @@ function Dashboard() {
   }
 
   return (
-    <div className="dashboard-page compact">
-      <header className="page-header slim">
+    <div className="dashboard-page">
+      <header className="page-header">
         <div className="page-header__left">
           <h1>{greeting}</h1>
           <span className="subtle">Store overview</span>
@@ -291,38 +284,40 @@ function Dashboard() {
         </div>
       </header>
 
-      <div className="quick-links-row">
-        <button onClick={() => navigate('/products')} className="mini-link">
-          <FiPackage /> Products
-        </button>
-        <button onClick={() => navigate('/orders')} className="mini-link">
-          <FiList /> Orders
-        </button>
-        <button onClick={() => navigate('/customers')} className="mini-link">
-          <FiSettings /> Customers
-        </button>
-        <button onClick={() => navigate('/settings')} className="mini-link">
-          <FiSettings /> Settings
-        </button>
-        {/* Users: redirect into customers page with tab hint */}
-        <button
-          onClick={() => navigate('/customers?tab=users')}
-          className="mini-link"
-          title="View app users (customers page)"
-        >
-          <FiUsers /> Users{onlineUsersCount ? ` (${onlineUsersCount} online)` : ''}
-        </button>
-      </div>
-
-      <section className="kpi-grid">
+      <section className="stats-grid">
         {statCards.map((c) => (
-          <StatCard key={c.label} {...c} small />
+          <StatCard key={c.label} {...c} />
         ))}
       </section>
 
       <div className="dashboard-grid">
-        <div className="column">
-          <div className="panel panel--compact">
+        <div className="grid-col-span-2">
+          <CategoryChart data={topCategories} />
+        </div>
+        <div className="grid-col-span-1">
+          <div className="panel">
+            <div className="panel-header"><h3>Store Health</h3></div>
+            <div className="panel-body">
+              <ul className="mini-list">
+                <li>
+                  Low stock: <strong>{lowStockCount}</strong>
+                  {lowStockCount > 0 && (
+                    <button className="inline-btn" onClick={()=>navigate('/products')} title="View low stock">Review <FiArrowRight /></button>
+                  )}
+                </li>
+                <li>Missing images: <strong>{productsWithoutImage}</strong></li>
+              </ul>
+              {lowStockCount > 0 && (
+                <div className="alert-card warn"><FiAlertTriangle /> Restock {lowStockCount} items soon.</div>
+              )}
+              {productsWithoutImage > 0 && (
+                <div className="alert-card info"><FiImage /> Add images: {productsWithoutImage} products.</div>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="grid-col-span-1">
+          <div className="panel">
             <div className="panel-header"><h3>Recent Orders</h3><button className="link" onClick={()=>navigate('/orders')}>View all</button></div>
             <ul className="item-list">
               {(recentOrders || []).slice(0, 3).length === 0 ? (
@@ -342,30 +337,8 @@ function Dashboard() {
               )}
             </ul>
           </div>
-
-          <div className="panel panel--compact">
-            <div className="panel-header"><h3>Auctions Ending Soon</h3><button className="link" onClick={()=>navigate('/auctions')}>Manage</button></div>
-            <ul className="item-list">
-              {(endingAuctions || []).slice(0, 3).length === 0 ? (
-                <li className="empty">No active auctions</li>
-              ) : (
-                (endingAuctions || []).slice(0, 3).map((a)=>{
-                  let end = a.endTime; if (end && end.toDate) end = end.toDate();
-                  return (
-                    <li key={a.id} className="item-row" onClick={()=>navigate('/auctions')}>
-                      <div className="thumb">{a.productImage ? <img src={a.productImage} alt=""/> : <span className="emoji">🔨</span>}</div>
-                      <div className="meta">
-                        <div className="title">{a.productName || 'Auction item'}</div>
-                        <div className="sub">Ends {end ? new Intl.DateTimeFormat(undefined,{month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'}).format(end) : '—'}</div>
-                      </div>
-                      <div className="amount">{a.currentBid ?? a.startingPrice ?? 0}</div>
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          </div>
-
+        </div>
+        <div className="grid-col-span-1">
           <div className="panel">
             <div className="panel-header"><h3>Recent Products</h3><button className="link" onClick={()=>navigate('/products')}>View all</button></div>
             <div className="panel-body">
@@ -373,117 +346,13 @@ function Dashboard() {
             </div>
           </div>
         </div>
-
-        <div className="column">
-          <div className="panel">
-            <div className="panel-header"><h3>Expiring Coupons</h3><button className="link" onClick={()=>navigate('/coupons')}>Manage</button></div>
-            <ul className="item-list">
-              {(expiringCoupons || []).length === 0 ? (
-                <li className="empty">No active coupons</li>
-              ) : (
-                (expiringCoupons || []).map((c)=>{
-                  let ex = c.expiresAt; if (ex && ex.toDate) ex = ex.toDate();
-                  return (
-                    <li key={c.id} className="item-row" onClick={()=>navigate('/coupons')}>
-                      <div className="thumb"><span className="emoji">🏷️</span></div>
-                      <div className="meta">
-                        <div className="title">{c.code || c.name || 'Coupon'}</div>
-                        <div className="sub">Expires {ex ? new Intl.DateTimeFormat().format(ex) : '—'}</div>
-                      </div>
-                      <div className="badge">{c.type || (c.percent ? 'percent' : 'flat')}</div>
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          </div>
-
-          <div className="panel">
-            <div className="panel-header"><h3>Homepage Sections</h3><button className="link" onClick={()=>navigate('/sections')}>Edit</button></div>
-            <div className="panel-body">
-              <HomepageSections sections={enabledSections} compact />
-            </div>
-          </div>
-
-          <div className="panel">
-            <div className="panel-header"><h3>Latest Users</h3><button className="link" onClick={()=>navigate('/customers')}>View all</button></div>
-            <ul className="item-list">
-              {(users || []).slice().sort((a,b)=>{
-                const ad = a.createdAt?.toDate ? a.createdAt.toDate().getTime():0;
-                const bd = b.createdAt?.toDate ? b.createdAt.toDate().getTime():0;
-                return bd - ad;
-              }).slice(0,5).map(u => (
-                <li key={u.id} className="item-row" onClick={()=>navigate('/customers')}>
-                  <div className="thumb">{u.photoURL ? <img src={u.photoURL} alt=""/> : <span className="emoji">👤</span>}</div>
-                  <div className="meta">
-                    <div className="title">{u.name || 'User'}</div>
-                    <div className="sub">{u.email || ''}</div>
-                  </div>
-                  <div className="badge role">{u.role || 'user'}</div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="panel">
-            <div className="panel-header"><h3>Store Health</h3></div>
-            <div className="panel-body">
-              <ul className="mini-list">
-                <li>
-                  Low stock: <strong>{lowStockCount}</strong>
-                  {lowStockCount > 0 && (
-                    <button className="inline-btn" onClick={()=>navigate('/products')} title="View low stock">Review <FiArrowRight /></button>
-                  )}
-                </li>
-                <li>Missing images: <strong>{productsWithoutImage}</strong></li>
-                <li>Top categories: {topCategories.length ? topCategories.map(([n,c])=>`${n} (${c})`).join(', ') : '—'}</li>
-              </ul>
-              {lowStockCount > 0 && (
-                <div className="alert-card warn"><FiAlertTriangle /> Restock {lowStockCount} items soon.</div>
-              )}
-              {productsWithoutImage > 0 && (
-                <div className="alert-card info"><FiImage /> Add images: {productsWithoutImage} products.</div>
-              )}
-            </div>
-          </div>
-
+        <div className="grid-col-span-1">
           <div className="panel">
             <div className="panel-header"><h3>Quick Actions</h3></div>
             <div className="panel-body"><QuickActions dense /></div>
           </div>
         </div>
       </div>
-
-      {lowStockCount > 0 && (
-        <details className="expand-details">
-          <summary>Low stock list ({lowStockCount})</summary>
-          <table className="mini-table">
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th>Stock</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lowStock.slice(0, 12).map((p) => (
-                <tr key={p.id || p.name}>
-                  <td>{p.name || '—'}</td>
-                  <td>{p.stock}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {lowStockCount > 12 && (
-            <button
-              className="inline-btn"
-              onClick={() => navigate('/products')}
-              style={{ marginTop: 6 }}
-            >
-              View all
-            </button>
-          )}
-        </details>
-      )}
     </div>
   );
 }

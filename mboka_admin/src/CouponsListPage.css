@@ -27,14 +27,14 @@
   gap: 16px;
   background: var(--surface-color);
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 12px 14px;
   transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .coupon-card:hover {
   border-color: var(--color-primary);
-  box-shadow: 0 2px 4px rgba(0,0,0,0.12);
+  box-shadow: var(--shadow-sm);
 }
 
 .coupon-card.active {
@@ -55,7 +55,7 @@
 
 .coupon-main:focus-visible {
   box-shadow: 0 0 0 2px var(--color-primary);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .coupon-id {
@@ -84,7 +84,7 @@
   color: var(--text-color);
   width: 34px;
   height: 34px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -92,7 +92,7 @@
 }
 
 .coupon-actions .btn-icon:hover {
-  background: rgba(255,255,255,0.05);
+  background: var(--bg-color);
 }
 
 .coupon-actions .btn-icon.danger {
@@ -107,12 +107,12 @@
 
 /* Modal reused style (could unify later) */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: grid; place-items: center; padding: 20px; z-index: 1100; }
-.modal-box { background: var(--surface-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 12px; width: 100%; max-width: 640px; display: flex; flex-direction: column; max-height: 80vh; }
+.modal-box { background: var(--surface-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: var(--radius-lg); width: 100%; max-width: 640px; display: flex; flex-direction: column; max-height: 80vh; }
 .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--border-color); }
 .modal-body { padding: 14px 16px; overflow: auto; font-size: 12px; }
 .modal-actions { padding: 12px 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--border-color); }
-.btn-icon { background: transparent; border: 1px solid var(--border-color); color: var(--text-color); width: 32px; height: 32px; border-radius: 6px; display: grid; place-items: center; cursor: pointer; }
-.btn-icon:hover { background: rgba(255,255,255,0.05); }
+.btn-icon { background: transparent; border: 1px solid var(--border-color); color: var(--text-color); width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; cursor: pointer; }
+.btn-icon:hover { background: var(--bg-color); }
 .raw-data { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 .empty-state, .error-state { padding: 40px 0; text-align: center; color: var(--muted-text-color); }
