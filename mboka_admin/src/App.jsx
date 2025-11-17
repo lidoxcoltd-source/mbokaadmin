@@ -17,6 +17,9 @@ import CreateAuctionPage from './CreateAuctionPage.jsx';
 import ManageAuctionsPage from './ManageAuctionsPage.jsx';
 import AuctionGroupDetailPage from './AuctionGroupDetailPage.jsx';
 import ManageDropdownTitlesPage from './ManageDropdownTitlesPage.jsx';
+import AdminRewardsPage from './AdminRewardsPage.jsx';
+import ReportsPage from './ReportsPage.jsx';
+import AnnouncementsPage from './AnnouncementsPage.jsx';
 import './theme.css';
 
 function App() {
@@ -40,7 +43,9 @@ function App() {
   <Route path="/auctions/group/:groupName" element={<AuctionGroupDetailPage />} />
         <Route path="/customers" element={<ManageUsers />} />
         <Route path="/media" element={<UploadMedia />} />
-        <Route path="/reports" element={<div className="page-placeholder">Reports</div>} />
+        <Route path="/rewards" element={<AdminRewardsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/announcements" element={<AnnouncementsPage />} />
         <Route path="/settings" element={<div className="page-placeholder">Settings</div>} />
         <Route path="/settings/dropdown-titles" element={<ManageDropdownTitlesPage />} />
       </Route>

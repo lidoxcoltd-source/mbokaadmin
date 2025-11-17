@@ -21,6 +21,7 @@ import Cropper from 'react-easy-crop';
 // import 'react-easy-crop/dist/react-easy-crop.css';
 import 'react-easy-crop/react-easy-crop.css';
 import { FiX, FiUpload, FiImage, FiEdit2, FiTrash2, FiCopy, FiSearch, FiGrid, FiList, FiRefreshCcw } from 'react-icons/fi';
+import './UploadMedia.css';
 
 const RECOMMENDED_ASPECT = 2;      // slider recommended ratio W/H (≈2:1)
 const RECOMMENDED_MIN_WIDTH = 1200;
@@ -423,8 +424,8 @@ function UploadMedia() {
 
   return (
     <div className="upload-media-page">
-      <header className="page-header slim" style={{ marginBottom: 8 }}>
-        <h1 style={{ fontSize: 18 }}>Upload Media</h1>
+      <header className="page-header slim">
+        <h1>Upload Media</h1>
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             className="btn-ghost small"
@@ -447,11 +448,11 @@ function UploadMedia() {
       </header>
 
       {/* Tag + file picker */}
-      <div className="panel-block" style={{ padding: 12 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-          <div style={{ minWidth: 180, flex: '1 1 220px' }}>
+      <div className="panel-block" style={{ padding: 24 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, marginBottom: 20 }}>
+          <div style={{ minWidth: 200, flex: '1 1 240px' }}>
             <label className="form-label">Tag</label>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 8 }}>
               <select
                 value={selectedTag}
                 onChange={e => setSelectedTag(e.target.value)}
@@ -462,117 +463,119 @@ function UploadMedia() {
                 {uniqueTags.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
               <button
-                className="btn-primary small"
+                className="btn-primary"
                 disabled={creatingTag}
                 onClick={createTag}
                 type="button"
+                style={{ padding: '12px 16px' }}
               >
                 + Tag
               </button>
             </div>
           </div>
 
-            <div style={{ flex: '1 1 250px' }}>
-              <label className="form-label">Image File</label>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleFile}
-                className="form-input"
-              />
-            </div>
+          <div style={{ flex: '1 1 280px' }}>
+            <label className="form-label">Image File</label>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={handleFile}
+              className="form-input"
+            />
+          </div>
 
-            <div style={{ minWidth: 140 }}>
-              <label className="form-label">Slider Banner</label>
-              <div>
-                <input
-                  type="checkbox"
-                  checked={isSlider}
-                  onChange={e => setIsSlider(e.target.checked)}
-                  id="sliderToggle"
-                />{' '}
-                <label htmlFor="sliderToggle" style={{ fontSize: 12 }}>
-                  Recommended 2:1
-                </label>
-              </div>
+          <div style={{ minWidth: 160 }}>
+            <label className="form-label">Slider Banner</label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+              <input
+                type="checkbox"
+                checked={isSlider}
+                onChange={e => setIsSlider(e.target.checked)}
+                id="sliderToggle"
+                style={{ width: 18, height: 18 }}
+              />
+              <label htmlFor="sliderToggle" style={{ fontSize: 14, cursor: 'pointer' }}>
+                Recommended 2:1 aspect ratio
+              </label>
             </div>
+          </div>
         </div>
 
         {file && (
-          <div style={{ marginTop: 14 }}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <div style={{ marginTop: 24, padding: 20, background: 'rgba(0,123,255,0.02)', borderRadius: 12, border: '1px solid rgba(0,123,255,0.1)' }}>
+            <div style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
               <div
                 style={{
-                  width: 160,
-                  height: 100,
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 6,
+                  width: 180,
+                  height: 120,
+                  border: '2px solid var(--border-color)',
+                  borderRadius: 12,
                   overflow: 'hidden',
-                  position: 'relative'
+                  position: 'relative',
+                  boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
                 }}
               >
                 <img
-                  src={croppedURL || fileURL} // preview applied crop if present
+                  src={croppedURL || fileURL}
                   alt="preview"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 />
               </div>
-              <div style={{ fontSize: 12 }}>
-                <div>
-                  Dim: {dims.w}×{dims.h} • Aspect: {dims.aspect || '—'}
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 14, marginBottom: 8 }}>
+                  <strong>Dimensions:</strong> {dims.w}×{dims.h} • <strong>Aspect:</strong> {dims.aspect || '—'}
                 </div>
                 {isSlider && (
                   <div
-                    style={{
-                      color: aspectOk ? 'var(--color-success)' : 'var(--color-warning)'
-                    }}
+                    className={`aspect-indicator ${aspectOk ? 'aspect-good' : 'aspect-warning'}`}
+                    style={{ marginBottom: 12 }}
                   >
                     {aspectOk
-                      ? 'OK for slider'
-                      : `Use wide ~${RECOMMENDED_MIN_WIDTH}x${Math.round(RECOMMENDED_MIN_WIDTH / RECOMMENDED_ASPECT)} (2:1)`}
+                      ? '✓ Perfect for slider'
+                      : `⚠️ Use ~${RECOMMENDED_MIN_WIDTH}x${Math.round(RECOMMENDED_MIN_WIDTH / RECOMMENDED_ASPECT)} (2:1)`}
                   </div>
                 )}
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn-ghost small"
-                  onClick={() => setShowCropper(c => !c)}
-                >
-                  {showCropper ? 'Cancel Crop' : 'Crop'}
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost small"
-                  onClick={applyCrop}
-                  disabled={!croppedAreaPixels}
-                  title="Apply current crop"
-                >
-                  Apply
-                </button>
-                <button
-                  type="button"
-                  className="btn-ghost small"
-                  onClick={resetAppliedCrop}
-                  disabled={!croppedURL}
-                  title="Reset applied crop"
-                >
-                  Reset Crop
-                </button>
-                <button
-                  type="button"
-                  className="btn-danger small"
-                  onClick={resetFile}
-                >
-                  <FiX /> Remove
-                </button>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={() => setShowCropper(c => !c)}
+                  >
+                    {showCropper ? 'Cancel Crop' : 'Crop Image'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={applyCrop}
+                    disabled={!croppedAreaPixels}
+                    title="Apply current crop"
+                  >
+                    Apply Crop
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    onClick={resetAppliedCrop}
+                    disabled={!croppedURL}
+                    title="Reset applied crop"
+                  >
+                    Reset Crop
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-danger"
+                    onClick={resetFile}
+                  >
+                    <FiX /> Remove
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         )}
 
         {showCropper && fileURL && (
-          <div style={{ position: 'relative', width: '100%', height: 300, marginTop: 12 }}>
+          <div className="cropper-container" style={{ marginTop: 20 }}>
             <Cropper
               image={fileURL}
               crop={crop}
@@ -583,7 +586,7 @@ function UploadMedia() {
               onCropComplete={onCropComplete}
               objectFit="contain"
             />
-            <div style={{ position: 'absolute', bottom: 8, left: 8, display: 'flex', gap: 8 }}>
+            <div style={{ position: 'absolute', bottom: 16, left: 16, display: 'flex', gap: 12, alignItems: 'center' }}>
               <input
                 type="range"
                 min={1}
@@ -591,18 +594,19 @@ function UploadMedia() {
                 step={0.01}
                 value={zoom}
                 onChange={e => setZoom(+e.target.value)}
+                style={{ width: 120 }}
               />
-              <span style={{ fontSize: 11 }}>Zoom: {zoom.toFixed(2)}</span>
+              <span style={{ fontSize: 13, color: 'white', fontWeight: 500 }}>Zoom: {zoom.toFixed(2)}</span>
             </div>
           </div>
         )}
 
-        <div style={{ marginTop: 16 }}>
+        <div style={{ marginTop: 24, display: 'flex', justifyContent: 'center' }}>
           <button
             className="btn-primary"
             disabled={!file || uploading || !selectedTag}
             onClick={upload}
-            style={{ minWidth: 160 }}
+            style={{ minWidth: 180, fontSize: 16 }}
           >
             {uploading ? (
               <>
@@ -614,24 +618,30 @@ function UploadMedia() {
               </>
             )}
           </button>
+          {uploading && progress != null && (
+            <div className="progress-bar" style={{ width: 200, marginLeft: 16 }}>
+              <div className="progress-fill" style={{ width: `${progress * 100}%` }}></div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Filters */}
-      <div className="panel-block" style={{ padding: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
-        <div style={{ flex: 1, position: 'relative' }}>
-          <FiSearch style={{ position: 'absolute', top: 8, left: 8, opacity: 0.6 }} />
+      <div className="panel-block" style={{ padding: 20, display: 'flex', gap: 16, alignItems: 'center' }}>
+        <div className="search-container" style={{ flex: 1, position: 'relative' }}>
+          <FiSearch style={{ position: 'absolute', top: 14, left: 12, opacity: 0.6 }} />
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
             placeholder="Search by tag or URL..."
             className="form-input"
-            style={{ paddingLeft: 30 }}
+            style={{ paddingLeft: 40 }}
           />
         </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--muted-text-color)' }}>Filter:</span>
           <button
-            className={`mini-link ${tagFilter == null ? 'active' : ''}`}
+            className={tagFilter == null ? 'mini-link active' : 'mini-link'}
             onClick={() => setTagFilter(null)}
           >
             All
@@ -639,7 +649,7 @@ function UploadMedia() {
           {uniqueTags.map(t => (
             <button
               key={t}
-              className={`mini-link ${tagFilter === t ? 'active' : ''}`}
+              className={tagFilter === t ? 'mini-link active' : 'mini-link'}
               onClick={() => setTagFilter(t)}
             >
               {t}
@@ -651,21 +661,18 @@ function UploadMedia() {
       {/* Media list */}
       <div className="panel-block" style={{ padding: 0 }}>
         {mediaLoading ? (
-          <div className="loading-screen" style={{ padding: 40 }}>
-            <FiImage className="spin" /> Loading media...
+          <div className="loading-screen">
+            <FiImage className="spin" />
+            Loading media...
           </div>
         ) : filtered.length === 0 ? (
-          <div style={{ padding: 40, fontSize: 13, opacity: 0.7 }}>No media found.</div>
+          <div style={{ padding: 60, fontSize: 16, opacity: 0.7, textAlign: 'center', color: 'var(--muted-text-color)' }}>
+            <FiImage size={48} style={{ marginBottom: 16, opacity: 0.3, display: 'block', marginLeft: 'auto', marginRight: 'auto' }} />
+            <div>No media found.</div>
+          </div>
         ) : grid ? (
-          <div
-            style={{
-              display: 'grid',
-              gap: 12,
-              padding: 12,
-              gridTemplateColumns: 'repeat(auto-fill,minmax(180px,1fr))'
-            }}
-          >
-            {filtered.map(m => (
+          <div className="media-grid" style={{ padding: 24 }}>
+            {filtered.map((m) => (
               <MediaCard
                 key={m.id}
                 media={m}
@@ -677,66 +684,70 @@ function UploadMedia() {
             ))}
           </div>
         ) : (
-          <table className="mini-table">
-            <thead>
-              <tr>
-                <th style={{ width: 56 }}>Img</th>
-                <th>Tag</th>
-                <th>URL</th>
-                <th style={{ width: 70 }}>Aspect</th>
-                <th style={{ width: 130 }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(m => (
-                <tr key={m.id}>
-                  <td>
-                    <img
-                      src={m.url}
-                      alt=""
-                      style={{
-                        width: 48,
-                        height: 48,
-                        objectFit: 'cover',
-                        borderRadius: 6,
-                        border: '1px solid var(--border-color)'
-                      }}
-                      loading="lazy"
-                    />
-                  </td>
-                  <td>{m.tagName || '—'}</td>
-                  <td
-                    style={{
-                      maxWidth: 260,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap'
-                    }}
-                    title={m.url}
-                  >
-                    {m.url}
-                  </td>
-                  <td>{m.aspect ?? '—'}</td>
-                  <td>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button className="btn-ghost small" onClick={() => setPreviewUrl(m.url)}>
-                        View
-                      </button>
-                      <button className="btn-ghost small" onClick={() => copyUrl(m.url)}>
-                        Copy
-                      </button>
-                      <button className="btn-ghost small" onClick={() => editTag(m)}>
-                        Edit
-                      </button>
-                      <button className="btn-danger small" onClick={() => deleteMedia(m)}>
-                        Del
-                      </button>
-                    </div>
-                  </td>
+          <div style={{ padding: 24 }}>
+            <table className="mini-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 60 }}>Image</th>
+                  <th>Tag</th>
+                  <th>URL</th>
+                  <th style={{ width: 80 }}>Aspect</th>
+                  <th style={{ width: 140 }}>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {filtered.map((m) => (
+                  <tr key={m.id}>
+                    <td>
+                      <img
+                        src={m.url}
+                        alt=""
+                        style={{
+                          width: 48,
+                          height: 48,
+                          objectFit: 'cover',
+                          borderRadius: 8,
+                          border: '1px solid var(--border-color)'
+                        }}
+                        loading="lazy"
+                      />
+                    </td>
+                    <td>
+                      <span className="tag-pill">{m.tagName || '—'}</span>
+                    </td>
+                    <td
+                      style={{
+                        maxWidth: 280,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}
+                      title={m.url}
+                    >
+                      {m.url}
+                    </td>
+                    <td>{m.aspect ?? '—'}</td>
+                    <td>
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <button className="btn-ghost small" onClick={() => setPreviewUrl(m.url)} title="Preview">
+                          <FiImage />
+                        </button>
+                        <button className="btn-ghost small" onClick={() => copyUrl(m.url)} title="Copy URL">
+                          <FiCopy />
+                        </button>
+                        <button className="btn-ghost small" onClick={() => editTag(m)} title="Edit tag">
+                          <FiEdit2 />
+                        </button>
+                        <button className="btn-danger small" onClick={() => deleteMedia(m)} title="Delete">
+                          <FiTrash2 />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
@@ -746,26 +757,27 @@ function UploadMedia() {
             className="modal-content"
             onClick={e => e.stopPropagation()}
             style={{
-              maxWidth: '80vw',
-              maxHeight: '80vh',
+              maxWidth: '90vw',
+              maxHeight: '90vh',
               background: 'var(--surface-color)',
-              padding: 12,
-              borderRadius: 12,
-              position: 'relative'
+              padding: 20,
+              borderRadius: 16,
+              position: 'relative',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
             }}
           >
             <button
               className="btn-ghost small"
-              style={{ position: 'absolute', top: 8, right: 8 }}
+              style={{ position: 'absolute', top: 12, right: 12, zIndex: 10 }}
               onClick={() => setPreviewUrl('')}
             >
-              <FiX />
+              <FiX size={20} />
             </button>
-            <div style={{ overflow: 'auto', maxHeight: '70vh' }}>
+            <div style={{ overflow: 'auto', maxHeight: '80vh', borderRadius: 8 }}>
               <img
                 src={previewUrl}
                 alt="preview-large"
-                style={{ maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto' }}
+                style={{ maxWidth: '100%', height: 'auto', display: 'block', margin: '0 auto', borderRadius: 8 }}
               />
             </div>
           </div>
@@ -777,33 +789,25 @@ function UploadMedia() {
 
 function MediaCard({ media, onPreview, onCopy, onEdit, onDelete }) {
   return (
-    <div
-      style={{
-        border: '1px solid var(--border-color)',
-        borderRadius: 10,
-        overflow: 'hidden',
-        background: 'var(--surface-color)',
-        display: 'flex',
-        flexDirection: 'column'
-      }}
-    >
+    <div className="media-card">
       <div style={{ position: 'relative', flex: 1 }}>
         <img
           src={media.url}
           alt=""
-          style={{ width: '100%', height: 140, objectFit: 'cover' }}
+          style={{ width: '100%', height: 160, objectFit: 'cover' }}
           loading="lazy"
         />
         <div
           style={{
             position: 'absolute',
-            top: 6,
-            left: 6,
-            background: 'rgba(0,0,0,0.6)',
+            top: 8,
+            left: 8,
+            background: 'rgba(0,0,0,0.7)',
             color: '#fff',
-            padding: '2px 6px',
-            borderRadius: 6,
-            fontSize: 11
+            padding: '4px 8px',
+            borderRadius: 12,
+            fontSize: 11,
+            fontWeight: 500
           }}
         >
           {media.tagName || '—'}
@@ -811,40 +815,42 @@ function MediaCard({ media, onPreview, onCopy, onEdit, onDelete }) {
         <div
           style={{
             position: 'absolute',
-            bottom: 6,
-            left: 6,
-            background: 'rgba(0,0,0,0.45)',
+            bottom: 8,
+            left: 8,
+            background: 'rgba(0,0,0,0.6)',
             color: '#fff',
-            padding: '2px 6px',
-            borderRadius: 6,
+            padding: '4px 8px',
+            borderRadius: 12,
             fontSize: 10
           }}
         >
           {media.aspect || '—'}
         </div>
       </div>
-      <div style={{ padding: 8, fontSize: 11 }}>
+      <div style={{ padding: 12, fontSize: 12 }}>
         <div
           style={{
             maxWidth: '100%',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
+            whiteSpace: 'nowrap',
+            marginBottom: 8,
+            color: 'var(--muted-text-color)'
           }}
           title={media.url}
         >
           {media.url}
         </div>
-        <div style={{ marginTop: 6, display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           <button className="btn-ghost small" onClick={onPreview} title="Preview">
             <FiImage />
           </button>
           <button className="btn-ghost small" onClick={onCopy} title="Copy URL">
             <FiCopy />
           </button>
-            <button className="btn-ghost small" onClick={onEdit} title="Edit tag">
-              <FiEdit2 />
-            </button>
+          <button className="btn-ghost small" onClick={onEdit} title="Edit tag">
+            <FiEdit2 />
+          </button>
           <button className="btn-danger small" onClick={onDelete} title="Delete">
             <FiTrash2 />
           </button>

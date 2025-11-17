@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout } from 'react-icons/fi';
+import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker } from 'react-icons/fi';
 import './Sidebar.css';
 
 const NAV_ITEMS = [
@@ -14,7 +14,9 @@ const NAV_ITEMS = [
   { to: '/auctions/new', label: 'Create Auction', icon: <FiGrid /> },
   { to: '/media', label: 'Media', icon: <FiImage /> }, // added
   { to: '/customers', label: 'Customers', icon: <FiUsers /> },
+  { to: '/rewards', label: 'Rewards', icon: <FiStar /> },
   { to: '/reports', label: 'Reports', icon: <FiBarChart2 /> },
+  { to: '/announcements', label: 'Announcements', icon: <FiSpeaker /> },
   { to: '/settings', label: 'Settings', icon: <FiSettings /> },
   { to: '/settings/dropdown-titles', label: 'Dropdown Titles', icon: <FiSettings /> }
 ];
