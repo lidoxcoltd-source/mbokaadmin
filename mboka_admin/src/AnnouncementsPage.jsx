@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { db, storage } from './firebaseConfig';
-import { doc, updateDoc, addDoc, collection, getDocs, serverTimestamp } from 'firebase/firestore';
+import { doc, updateDoc, addDoc, collection, getDocs, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import {
   FiCheckCircle,
@@ -105,6 +105,36 @@ function AnnouncementsPage() {
   const handleEdit = (announcementData) => {
     setAnnouncement(announcementData);
     setSelectedId(announcementData.id);
+    
+    // Scroll to the form section
+    setTimeout(() => {
+      const formSection = document.querySelector('.announcement-content');
+      if (formSection) {
+        formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 100);
+  };
+
+  const handleDelete = async (announcementId) => {
+    if (!window.confirm('Are you sure you want to delete this announcement? This action cannot be undone.')) {
+      return;
+    }
+
+    try {
+      await deleteDoc(doc(db, ANNOUNCEMENTS_COLL, announcementId));
+      setSaveStatus('success');
+      setTimeout(() => setSaveStatus(null), 3000);
+      fetchAnnouncements(); // Refresh list
+      
+      // Clear form if the deleted announcement was selected
+      if (selectedId === announcementId) {
+        handleCreateNew();
+      }
+    } catch (error) {
+      console.error('Error deleting announcement:', error);
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus(null), 5000);
+    }
   };
 
   const handleCreateNew = () => {
@@ -121,6 +151,14 @@ function AnnouncementsPage() {
       description: ''
     });
     setSelectedId(null);
+    
+    // Scroll to the form section
+    setTimeout(() => {
+      const formSection = document.querySelector('.announcement-content');
+      if (formSection) {
+        formSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 100);
   };
 
   const handleSave = async () => {
@@ -162,21 +200,27 @@ function AnnouncementsPage() {
           <h1>App Announcement Management</h1>
           <p className="header-subtitle">Configure the announcement that appears when users open the app</p>
         </div>
-        {saveStatus && (
-          <div className={`status-message ${saveStatus}`}>
-            {saveStatus === 'success' ? (
-              <>
-                <FiCheckCircle />
-                <span>Announcement updated successfully!</span>
-              </>
-            ) : (
-              <>
-                <FiAlertCircle />
-                <span>Failed to save announcement. Please try again.</span>
-              </>
-            )}
-          </div>
-        )}
+        <div className="header-actions">
+          <button className="create-btn" onClick={handleCreateNew}>
+            +
+            Create New Announcement
+          </button>
+          {saveStatus && (
+            <div className={`status-message ${saveStatus}`}>
+              {saveStatus === 'success' ? (
+                <>
+                  <FiCheckCircle />
+                  <span>Announcement updated successfully!</span>
+                </>
+              ) : (
+                <>
+                  <FiAlertCircle />
+                  <span>Failed to save announcement. Please try again.</span>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       </header>
 
       {loading ? (
@@ -190,10 +234,6 @@ function AnnouncementsPage() {
           <div className="announcements-list">
             <div className="list-header">
               <h2>Announcements</h2>
-              <button className="create-btn" onClick={handleCreateNew}>
-                +
-                Create New Announcement
-              </button>
             </div>
             <div className="list-container">
               {announcements.length === 0 ? (
@@ -208,9 +248,14 @@ function AnnouncementsPage() {
                         {ann.isActive ? 'Active' : 'Inactive'}
                       </span>
                     </div>
-                    <button className="edit-btn" onClick={() => handleEdit(ann)}>
-                      Edit
-                    </button>
+                    <div className="announcement-actions">
+                      <button className="edit-btn" onClick={() => handleEdit(ann)}>
+                        Edit
+                      </button>
+                      <button className="delete-btn" onClick={() => handleDelete(ann.id)}>
+                        Delete
+                      </button>
+                    </div>
                   </div>
                 ))
               )}
