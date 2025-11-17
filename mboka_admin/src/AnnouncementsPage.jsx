@@ -39,12 +39,15 @@ function AnnouncementsPage() {
   });
   const [announcements, setAnnouncements] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]); // For bulk selection
+  const [selectAll, setSelectAll] = useState(false); // For select all checkbox
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null); // 'success', 'error', or null
   const [deleting, setDeleting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [deleteStatus, setDeleteStatus] = useState(null); // 'success', 'error', or null
+  const [togglingId, setTogglingId] = useState(null); // For toggle loading state
 
   useEffect(() => {
     fetchAnnouncements();
@@ -81,6 +84,11 @@ function AnnouncementsPage() {
       console.log('Fetched announcements:', uniqueAnnouncements.length);
       console.log('Announcement IDs:', uniqueAnnouncements.map(ann => ann.id));
       setAnnouncements(uniqueAnnouncements);
+      
+      // Clear selections when data is refreshed
+      setSelectedIds([]);
+      setSelectAll(false);
+      
       setLoading(false);
     } catch (error) {
       console.error('Error fetching announcements:', error);
@@ -214,7 +222,130 @@ function AnnouncementsPage() {
     }
   };
 
-  const handleCreateNew = () => {
+  // Multi-selection functions
+  const handleSelectAnnouncement = (announcementId) => {
+    setSelectedIds(prev => {
+      const newSelected = prev.includes(announcementId)
+        ? prev.filter(id => id !== announcementId)
+        : [...prev, announcementId];
+      return newSelected;
+    });
+  };
+
+  const handleSelectAll = () => {
+    const validAnnouncements = announcements.filter(ann => ann.id && ann.id.trim() !== '');
+    if (selectAll) {
+      setSelectedIds([]);
+      setSelectAll(false);
+    } else {
+      setSelectedIds(validAnnouncements.map(ann => ann.id));
+      setSelectAll(true);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+
+    const confirmed = window.confirm(`Are you sure you want to delete ${selectedIds.length} announcement(s)? This action cannot be undone.`);
+    if (!confirmed) return;
+
+    if (!user) {
+      alert('You must be logged in to delete announcements.');
+      return;
+    }
+
+    setDeleting(true);
+    setDeleteStatus(null);
+
+    try {
+      console.log('Bulk deleting announcements:', selectedIds);
+      
+      // Delete all selected announcements
+      const deletePromises = selectedIds.map(id => deleteDoc(doc(db, ANNOUNCEMENTS_COLL, id)));
+      await Promise.all(deletePromises);
+      
+      console.log('Successfully deleted all selected announcements');
+      alert(`${selectedIds.length} announcement(s) deleted successfully!`);
+      
+      setDeleteStatus('success');
+      setTimeout(() => setDeleteStatus(null), 3000);
+      
+      // Clear selections
+      setSelectedIds([]);
+      setSelectAll(false);
+      
+      fetchAnnouncements(); // Refresh list
+      
+      // Clear form if the selected announcement was being edited
+      if (selectedId && selectedIds.includes(selectedId)) {
+        handleCreateNew();
+      }
+    } catch (error) {
+      console.error('Error bulk deleting announcements:', error);
+      console.error('Error details:', error.code, error.message);
+      
+      let errorMessage = 'Failed to delete announcements. Please try again.';
+      if (error.code === 'permission-denied') {
+        errorMessage = 'You do not have permission to delete these announcements.';
+      } else if (error.code === 'unauthenticated') {
+        errorMessage = 'You must be logged in to delete announcements.';
+      }
+      
+      alert(errorMessage);
+      setDeleteStatus('error');
+      setTimeout(() => setDeleteStatus(null), 5000);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  // Toggle active status function
+  const handleToggleActive = async (announcementId, currentStatus) => {
+    if (!user) {
+      alert('You must be logged in to modify announcements.');
+      return;
+    }
+
+    if (togglingId) return; // Prevent multiple clicks
+
+    setTogglingId(announcementId);
+
+    // Optimistic update - immediately update UI
+    const newStatus = !currentStatus;
+    setAnnouncements(prev => prev.map(ann =>
+      ann.id === announcementId ? { ...ann, isActive: newStatus } : ann
+    ));
+
+    try {
+      const docRef = doc(db, ANNOUNCEMENTS_COLL, announcementId);
+      await updateDoc(docRef, {
+        isActive: newStatus,
+        updatedAt: serverTimestamp()
+      });
+
+      console.log('Successfully toggled announcement status');
+      // No need to fetch again since we already updated optimistically
+    } catch (error) {
+      console.error('Error toggling announcement status:', error);
+      console.error('Error details:', error.code, error.message);
+
+      // Revert optimistic update on error
+      setAnnouncements(prev => prev.map(ann =>
+        ann.id === announcementId ? { ...ann, isActive: currentStatus } : ann
+      ));
+
+      let errorMessage = 'Failed to update announcement status. Please try again.';
+      if (error.code === 'permission-denied') {
+        errorMessage = 'You do not have permission to modify this announcement.';
+      } else if (error.code === 'unauthenticated') {
+        errorMessage = 'You must be logged in to modify announcements.';
+      }
+
+      alert(errorMessage);
+    } finally {
+      setTogglingId(null);
+    }
+  };  const handleCreateNew = () => {
     setAnnouncement({
       id: '',
       imageUrl: '',
@@ -249,7 +380,7 @@ function AnnouncementsPage() {
         console.log('Updating existing announcement with ID:', announcement.id);
         // Update existing
         const docRef = doc(db, ANNOUNCEMENTS_COLL, announcement.id);
-        const { id, ...updateData } = announcement; // Exclude id from update
+        const { id: _, ...updateData } = announcement; // Exclude id from update
         await updateDoc(docRef, {
           ...updateData,
           updatedAt: serverTimestamp()
@@ -258,7 +389,7 @@ function AnnouncementsPage() {
       } else {
         console.log('Creating new announcement');
         // Create new
-        const { id, ...createData } = announcement; // Exclude id from creation
+        const { id: _, ...createData } = announcement; // Exclude id from creation
         const docRef = await addDoc(collection(db, ANNOUNCEMENTS_COLL), {
           ...createData,
           createdAt: serverTimestamp(),
@@ -334,50 +465,127 @@ function AnnouncementsPage() {
           {/* Announcements List */}
           <div className="announcements-list">
             <div className="list-header">
-              <h2>Announcements</h2>
+              <div className="header-left">
+                <h2>Announcements</h2>
+                {selectedIds.length > 0 && (
+                  <span className="selection-count">
+                    {selectedIds.length} selected
+                  </span>
+                )}
+              </div>
+              <div className="header-actions">
+                {selectedIds.length > 0 && (
+                  <button 
+                    className={`bulk-delete-btn ${deleting ? 'deleting' : ''}`}
+                    onClick={handleBulkDelete}
+                    disabled={deleting}
+                  >
+                    {deleting ? (
+                      <>
+                        <FiLoader className="spinning" />
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <FiTrash2 />
+                        Delete Selected ({selectedIds.length})
+                      </>
+                    )}
+                  </button>
+                )}
+                <button className="create-btn" onClick={handleCreateNew}>
+                  +
+                  Create New Announcement
+                </button>
+              </div>
             </div>
             <div className="list-container">
-              {announcements.filter(ann => ann.id && ann.id.trim() !== '').length === 0 ? (
+              {(() => {
+                const validAnnouncements = announcements.filter(ann => ann.id && ann.id.trim() !== '');
+                return validAnnouncements.length === 0 ? (
                   <p>No announcements found. Create your first announcement.</p>
                 ) : (
-                announcements.filter(ann => ann.id && ann.id.trim() !== '').map((ann) => (
-                    <div key={ann.id} className={`announcement-item ${selectedId === ann.id ? 'selected' : ''}`}>
-                    <div className="announcement-info">
-                      <h3>{ann.title || 'Untitled'}</h3>
-                      <p>{ann.description || 'No description'}</p>
-                      <span className={`status ${ann.isActive ? 'active' : 'inactive'}`}>
-                        {ann.isActive ? 'Active' : 'Inactive'}
-                      </span>
+                  <>
+                    {/* Select All Row */}
+                    <div className="select-all-row">
+                      <label className="checkbox-container">
+                        <input
+                          type="checkbox"
+                          checked={selectAll}
+                          onChange={handleSelectAll}
+                        />
+                        <span className="checkmark"></span>
+                        Select All
+                      </label>
                     </div>
-                    <div className="announcement-actions">
-                      <button className="edit-btn" onClick={() => handleEdit(ann)}>
-                        Edit
-                      </button>
-                      <button 
-                        className={`delete-btn ${deleting && deletingId === ann.id ? 'deleting' : ''}`} 
-                        onClick={() => {
-                          console.log('Delete button clicked, ann:', ann);
-                          console.log('ann.id:', ann.id);
-                          handleDelete(ann.id);
-                        }}
-                        disabled={deleting}
-                      >
-                        {deleting && deletingId === ann.id ? (
-                          <>
-                            <FiLoader className="spinning" />
-                            Deleting...
-                          </>
-                        ) : (
-                          <>
-                            <FiTrash2 />
-                            Delete
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
+                    
+                    {/* Announcements List */}
+                    {validAnnouncements.map((ann) => (
+                      <div key={ann.id} className={`announcement-item ${selectedId === ann.id ? 'selected' : ''} ${selectedIds.includes(ann.id) ? 'bulk-selected' : ''}`}>
+                        <div className="announcement-checkbox">
+                          <label className="checkbox-container">
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.includes(ann.id)}
+                              onChange={() => handleSelectAnnouncement(ann.id)}
+                            />
+                            <span className="checkmark"></span>
+                          </label>
+                        </div>
+                        <div className="announcement-info">
+                          <h3>{ann.title || 'Untitled'}</h3>
+                          <p>{ann.description || 'No description'}</p>
+                        </div>
+                        <div className="announcement-status">
+                          <span className={`status ${ann.isActive ? 'active' : 'inactive'}`}>
+                            {ann.isActive ? 'Active' : 'Inactive'}
+                          </span>
+                          <label className={`modern-toggle ${togglingId === ann.id ? 'toggling' : ''}`}>
+                            <input
+                              type="checkbox"
+                              checked={ann.isActive}
+                              onChange={() => handleToggleActive(ann.id, ann.isActive)}
+                              disabled={togglingId === ann.id}
+                            />
+                            <span className="toggle-slider"></span>
+                            {togglingId === ann.id && (
+                              <div className="toggle-loading">
+                                <FiLoader className="loading-spinner" />
+                              </div>
+                            )}
+                          </label>
+                        </div>
+                        <div className="announcement-actions">
+                          <button className="edit-btn" onClick={() => handleEdit(ann)}>
+                            Edit
+                          </button>
+                          <button 
+                            className={`delete-btn ${deleting && deletingId === ann.id ? 'deleting' : ''}`} 
+                            onClick={() => {
+                              console.log('Delete button clicked, ann:', ann);
+                              console.log('ann.id:', ann.id);
+                              handleDelete(ann.id);
+                            }}
+                            disabled={deleting}
+                          >
+                            {deleting && deletingId === ann.id ? (
+                              <>
+                                <FiLoader className="spinning" />
+                                Deleting...
+                              </>
+                            ) : (
+                              <>
+                                <FiTrash2 />
+                                Delete
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                );
+              })()}
             </div>
           </div>
 
