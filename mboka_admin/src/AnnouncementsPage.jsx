@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { db, storage } from './firebaseConfig';
 import { doc, updateDoc, addDoc, collection, getDocs, serverTimestamp, deleteDoc } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import imageCompression from 'browser-image-compression';
 import {
   FiCheckCircle,
   FiAlertCircle,
@@ -13,14 +14,17 @@ import {
   FiTrendingUp,
   FiLink,
   FiType,
-  FiFileText
+  FiFileText,
+  FiTrash2,
+  FiLoader
 } from 'react-icons/fi';
-import imageCompression from 'browser-image-compression';
+import { useAuthContext } from './auth/AuthContext';
 import './AnnouncementsPage.css';
 
 const ANNOUNCEMENTS_COLL = 'announcements';
 
 function AnnouncementsPage() {
+  const { user } = useAuthContext();
   const [announcement, setAnnouncement] = useState({
     id: '',
     imageUrl: '',
@@ -38,6 +42,9 @@ function AnnouncementsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null); // 'success', 'error', or null
+  const [deleting, setDeleting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteStatus, setDeleteStatus] = useState(null); // 'success', 'error', or null
 
   useEffect(() => {
     fetchAnnouncements();
@@ -46,13 +53,37 @@ function AnnouncementsPage() {
   const fetchAnnouncements = async () => {
     try {
       const querySnapshot = await getDocs(collection(db, ANNOUNCEMENTS_COLL));
-      const announcementsData = querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setAnnouncements(announcementsData);
+      const announcementsData = querySnapshot.docs.map(doc => {
+        const data = doc.data();
+        // Ignore any id field in the document data and use only the Firestore document ID
+        const { id: _, ...docData } = data;
+        return {
+          id: doc.id, // Always use Firestore document ID
+          imageUrl: docData.imageUrl || '',
+          isActive: docData.isActive || false,
+          timeoutSeconds: docData.timeoutSeconds || 5,
+          startDate: docData.startDate || '',
+          endDate: docData.endDate || '',
+          priority: docData.priority || 0,
+          link: docData.link || '',
+          title: docData.title || '',
+          description: docData.description || '',
+          createdAt: docData.createdAt,
+          updatedAt: docData.updatedAt
+        };
+      }).filter(ann => ann.id && ann.id.trim() !== ''); // Filter out invalid IDs
+      
+      // Remove duplicates based on ID
+      const uniqueAnnouncements = announcementsData.filter((ann, index, self) => 
+        index === self.findIndex(a => a.id === ann.id)
+      );
+      
+      console.log('Fetched announcements:', uniqueAnnouncements.length);
+      console.log('Announcement IDs:', uniqueAnnouncements.map(ann => ann.id));
+      setAnnouncements(uniqueAnnouncements);
       setLoading(false);
-    } catch {
+    } catch (error) {
+      console.error('Error fetching announcements:', error);
       setLoading(false);
     }
   };
@@ -103,6 +134,9 @@ function AnnouncementsPage() {
   };
 
   const handleEdit = (announcementData) => {
+    console.log('handleEdit called with data:', announcementData);
+    console.log('announcementData.id:', announcementData.id);
+    
     setAnnouncement(announcementData);
     setSelectedId(announcementData.id);
     
@@ -116,14 +150,41 @@ function AnnouncementsPage() {
   };
 
   const handleDelete = async (announcementId) => {
-    if (!window.confirm('Are you sure you want to delete this announcement? This action cannot be undone.')) {
+    console.log('handleDelete called with ID:', announcementId);
+    
+    if (!announcementId || announcementId.trim() === '') {
+      console.error('No announcement ID provided for deletion');
+      setDeleteStatus('error');
+      setTimeout(() => setDeleteStatus(null), 5000);
       return;
     }
 
+    // Check if user is authenticated
+    if (!user) {
+      console.error('User not authenticated');
+      alert('You must be logged in to delete announcements.');
+      return;
+    }
+
+    // Show confirmation dialog
+    const confirmed = window.confirm('Are you sure you want to delete this announcement? This action cannot be undone.');
+    if (!confirmed) {
+      return;
+    }
+
+    setDeleting(true);
+    setDeletingId(announcementId);
+
     try {
+      console.log('Attempting to delete announcement with ID:', announcementId);
       await deleteDoc(doc(db, ANNOUNCEMENTS_COLL, announcementId));
-      setSaveStatus('success');
-      setTimeout(() => setSaveStatus(null), 3000);
+      console.log('Successfully deleted announcement');
+      
+      // Show success alert
+      alert('Announcement deleted successfully!');
+      
+      setDeleteStatus('success');
+      setTimeout(() => setDeleteStatus(null), 3000);
       fetchAnnouncements(); // Refresh list
       
       // Clear form if the deleted announcement was selected
@@ -132,8 +193,24 @@ function AnnouncementsPage() {
       }
     } catch (error) {
       console.error('Error deleting announcement:', error);
-      setSaveStatus('error');
-      setTimeout(() => setSaveStatus(null), 5000);
+      console.error('Error details:', error.code, error.message);
+      
+      // Provide more specific error messages
+      let errorMessage = 'Failed to delete announcement. Please try again.';
+      if (error.code === 'permission-denied') {
+        errorMessage = 'You do not have permission to delete this announcement.';
+      } else if (error.code === 'not-found') {
+        errorMessage = 'Announcement not found. It may have already been deleted.';
+      } else if (error.code === 'unauthenticated') {
+        errorMessage = 'You must be logged in to delete announcements.';
+      }
+      
+      alert(errorMessage);
+      setDeleteStatus('error');
+      setTimeout(() => setDeleteStatus(null), 5000);
+    } finally {
+      setDeleting(false);
+      setDeletingId(null);
     }
   };
 
@@ -162,24 +239,33 @@ function AnnouncementsPage() {
   };
 
   const handleSave = async () => {
+    console.log('handleSave called, announcement:', announcement);
+    console.log('announcement.id:', announcement.id, 'selectedId:', selectedId);
+    
     setSaving(true);
     setSaveStatus(null);
     try {
       if (announcement.id) {
+        console.log('Updating existing announcement with ID:', announcement.id);
         // Update existing
         const docRef = doc(db, ANNOUNCEMENTS_COLL, announcement.id);
+        const { id, ...updateData } = announcement; // Exclude id from update
         await updateDoc(docRef, {
-          ...announcement,
+          ...updateData,
           updatedAt: serverTimestamp()
         });
+        console.log('Update successful');
       } else {
+        console.log('Creating new announcement');
         // Create new
+        const { id, ...createData } = announcement; // Exclude id from creation
         const docRef = await addDoc(collection(db, ANNOUNCEMENTS_COLL), {
-          ...announcement,
+          ...createData,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
         setAnnouncement(prev => ({ ...prev, id: docRef.id }));
+        console.log('Create successful, new ID:', docRef.id);
       }
       setSaveStatus('success');
       setTimeout(() => setSaveStatus(null), 3000);
@@ -210,12 +296,27 @@ function AnnouncementsPage() {
               {saveStatus === 'success' ? (
                 <>
                   <FiCheckCircle />
-                  <span>Announcement updated successfully!</span>
+                  <span>Announcement saved successfully!</span>
                 </>
               ) : (
                 <>
                   <FiAlertCircle />
                   <span>Failed to save announcement. Please try again.</span>
+                </>
+              )}
+            </div>
+          )}
+          {deleteStatus && (
+            <div className={`status-message ${deleteStatus}`}>
+              {deleteStatus === 'success' ? (
+                <>
+                  <FiCheckCircle />
+                  <span>Announcement deleted successfully!</span>
+                </>
+              ) : (
+                <>
+                  <FiAlertCircle />
+                  <span>Failed to delete announcement. Please try again.</span>
                 </>
               )}
             </div>
@@ -236,11 +337,11 @@ function AnnouncementsPage() {
               <h2>Announcements</h2>
             </div>
             <div className="list-container">
-              {announcements.length === 0 ? (
-                <p>No announcements found. Create your first announcement.</p>
-              ) : (
-                announcements.map((ann) => (
-                  <div key={ann.id} className={`announcement-item ${selectedId === ann.id ? 'selected' : ''}`}>
+              {announcements.filter(ann => ann.id && ann.id.trim() !== '').length === 0 ? (
+                  <p>No announcements found. Create your first announcement.</p>
+                ) : (
+                announcements.filter(ann => ann.id && ann.id.trim() !== '').map((ann) => (
+                    <div key={ann.id} className={`announcement-item ${selectedId === ann.id ? 'selected' : ''}`}>
                     <div className="announcement-info">
                       <h3>{ann.title || 'Untitled'}</h3>
                       <p>{ann.description || 'No description'}</p>
@@ -252,8 +353,26 @@ function AnnouncementsPage() {
                       <button className="edit-btn" onClick={() => handleEdit(ann)}>
                         Edit
                       </button>
-                      <button className="delete-btn" onClick={() => handleDelete(ann.id)}>
-                        Delete
+                      <button 
+                        className={`delete-btn ${deleting && deletingId === ann.id ? 'deleting' : ''}`} 
+                        onClick={() => {
+                          console.log('Delete button clicked, ann:', ann);
+                          console.log('ann.id:', ann.id);
+                          handleDelete(ann.id);
+                        }}
+                        disabled={deleting}
+                      >
+                        {deleting && deletingId === ann.id ? (
+                          <>
+                            <FiLoader className="spinning" />
+                            Deleting...
+                          </>
+                        ) : (
+                          <>
+                            <FiTrash2 />
+                            Delete
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
@@ -313,25 +432,27 @@ function AnnouncementsPage() {
               </div>
 
               <div className="form-group">
-                <label className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    name="isActive"
-                    checked={announcement.isActive}
-                    onChange={handleChange}
-                    id="isActive"
-                  />
-                  <span className="checkmark"></span>
-                  <div className="checkbox-content">
-                    <span className="checkbox-title">Enable Announcement</span>
-                    <small className="checkbox-subtitle">When enabled, users will see this announcement on app launch</small>
+                <div className="toggle-container">
+                  <div className="toggle-header">
+                    <div className="toggle-icon">
+                      <FiToggleRight className={`toggle-visual ${announcement.isActive ? 'active' : 'inactive'}`} />
+                    </div>
+                    <div className="toggle-content">
+                      <span className="toggle-title">Enable Announcement</span>
+                      <small className="toggle-subtitle">When enabled, users will see this announcement on app launch</small>
+                    </div>
                   </div>
-                  {announcement.isActive ? (
-                    <FiToggleRight className="toggle-icon active" />
-                  ) : (
-                    <FiToggleLeft className="toggle-icon inactive" />
-                  )}
-                </label>
+                  <label className="modern-toggle">
+                    <input
+                      type="checkbox"
+                      name="isActive"
+                      checked={announcement.isActive}
+                      onChange={handleChange}
+                      id="isActive"
+                    />
+                    <span className="toggle-slider"></span>
+                  </label>
+                </div>
               </div>
             </div>
 
@@ -495,17 +616,26 @@ function AnnouncementsPage() {
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="btn-primary save-btn"
+              className={`save-btn ${saving ? 'saving' : ''}`}
             >
               {saving ? (
-                <div className="saving">
-                  <div className="spinner"></div>
-                  <span>Saving...</span>
+                <div className="save-progress">
+                  <div className="progress-spinner"></div>
+                  <div className="progress-text">
+                    <span className="progress-main">Saving Announcement</span>
+                    <span className="progress-sub">Please wait...</span>
+                  </div>
+                  <div className="progress-bar">
+                    <div className="progress-fill"></div>
+                  </div>
                 </div>
               ) : (
-                <div className="normal">
-                  <span>Save</span>
-                  <span>Save Announcement</span>
+                <div className="save-content">
+                  <FiCheckCircle className="save-icon" />
+                  <div className="save-text">
+                    <span className="save-main">Save Announcement</span>
+                    <span className="save-sub">Publish changes</span>
+                  </div>
                 </div>
               )}
             </button>
