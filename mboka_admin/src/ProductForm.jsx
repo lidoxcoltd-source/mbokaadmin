@@ -2,14 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 
 import { useParams, useNavigate } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
-import { doc, getDoc, addDoc, updateDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { doc, getDoc, addDoc, updateDoc, collection, serverTimestamp, arrayUnion } from 'firebase/firestore';
+import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from 'firebase/storage';
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import './ProductForm.css';
 import VariantDialog from './components/VariantDialog';
 import imageCompression from 'browser-image-compression';
 import { useCollectionData } from './hooks';
+import { useAuthContext } from './auth/AuthContext';
+import { FiPlus, FiImage } from 'react-icons/fi';
 
 function ProductForm() {
   const { productId } = useParams();
@@ -51,13 +53,23 @@ function ProductForm() {
   const [allCategories, categoriesLoading] = useCollectionData('categories');
   const [tagsData, tagsLoading] = useCollectionData('settings');
 
+  const { user: currentUser } = useAuthContext();
+  const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
+  const [categoryDialogData, setCategoryDialogData] = useState(null);
+
   const quillRef = useRef(null);
 
   useEffect(() => {
-    if (allCategories) setCategories(allCategories);
+    if (allCategories) {
+      const safeCategories = Array.isArray(allCategories) ? allCategories : [];
+      setCategories(safeCategories);
+    }
     if (tagsData) {
       const dropdowns = tagsData.find(d => d.id === 'dropdown_titles');
-      if (dropdowns && dropdowns.titles) setTags([...new Set(dropdowns.titles)]);
+      if (dropdowns && dropdowns.titles) {
+        const safeTags = Array.isArray(dropdowns.titles) ? [...new Set(dropdowns.titles)] : [];
+        setTags(safeTags);
+      }
     }
   }, [allCategories, tagsData]);
 
@@ -69,9 +81,12 @@ function ProductForm() {
           const docSnap = await getDoc(docRef);
           if (docSnap.exists()) {
             const data = docSnap.data();
-            const subs = data.subcategories || [];
-            setSubcategories(subs);
-            setProduct(p => ({ ...p, subcategory: subs.length > 0 ? subs[0] : '' }));
+            const safeSubcategories = Array.isArray(data.subcategories) ? data.subcategories : [];
+            setSubcategories(safeSubcategories);
+            const firstSubName = safeSubcategories.length > 0 && typeof safeSubcategories[0] === 'object' && safeSubcategories[0]?.name 
+              ? safeSubcategories[0].name 
+              : '';
+            setProduct(p => ({ ...p, subcategory: firstSubName }));
           } else {
             setSubcategories([]);
             setProduct(p => ({ ...p, subcategory: '' }));
@@ -97,12 +112,20 @@ function ProductForm() {
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
           const data = docSnap.data();
-          setProduct(p => ({ ...p, ...data, price: data.price?.toString() || '' }));
+          // Sanitize subcategory data - ensure it's a string, not an object
+          const sanitizedData = {
+            ...data,
+            subcategory: typeof data.subcategory === 'object' && data.subcategory?.name 
+              ? data.subcategory.name 
+              : (typeof data.subcategory === 'string' ? data.subcategory : ''),
+            price: data.price?.toString() || ''
+          };
+          setProduct(p => ({ ...p, ...sanitizedData }));
           setHtmlDescription(data.htmlDescription || '');
           // Read images from 'images' first, then fallback to 'imageUrls'
           const images = data.images || data.imageUrls || [];
           setExistingImageUrls(images);
-          setVariants(data.variants || []);
+          setVariants(Array.isArray(data.variants) ? data.variants : []);
         } else {
           console.error("No such product!");
           navigate('/products');
@@ -122,6 +145,16 @@ function ProductForm() {
     const catId = e.target.value;
     const cat = categories.find(c => c.id === catId);
     setProduct(p => ({ ...p, categoryId: catId, categoryName: cat ? cat.name : '' }));
+  };
+
+  const handleOpenCategoryDialog = (mode, type, data = null) => {
+    setCategoryDialogData({ mode, type, data });
+    setIsCategoryDialogOpen(true);
+  };
+
+  const handleCloseCategoryDialog = () => {
+    setIsCategoryDialogOpen(false);
+    setCategoryDialogData(null);
   };
 
   const handleImageChange = async (e) => {
@@ -419,17 +452,45 @@ function ProductForm() {
               <div className="form-row">
                   <div className="form-group">
                       <label>Category *</label>
-                      <select name="categoryId" value={product.categoryId} onChange={handleCategoryChange} required>
-                        <option value="">Select Category</option>
-                        {categories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
-                      </select>
+                      <div className="input-with-button">
+                        <select name="categoryId" value={product.categoryId} onChange={handleCategoryChange} required>
+                          <option value="">Select Category</option>
+                          {categories.map(cat => {
+                            const catName = typeof cat === 'object' && cat?.name ? cat.name : String(cat || '');
+                            return <option key={cat?.id || cat} value={cat?.id || cat}>{catName}</option>;
+                          })}
+                        </select>
+                        <button
+                          type="button"
+                          className="btn-create"
+                          onClick={() => handleOpenCategoryDialog('add', 'category')}
+                          title="Create New Category"
+                        >
+                          <FiPlus /> Create Category
+                        </button>
+                      </div>
                   </div>
                   <div className="form-group">
                       <label>Subcategory *</label>
-                      <select name="subcategory" value={product.subcategory} onChange={handleChange} required disabled={!product.categoryId}>
-                      <option value="">Select Subcategory</option>
-                      {subcategories.map(sub => <option key={sub} value={sub}>{sub}</option>)}
-                      </select>
+                      <div className="input-with-button">
+                        <select name="subcategory" value={product.subcategory} onChange={handleChange} required disabled={!product.categoryId}>
+                        <option value="">Select Subcategory</option>
+                        {subcategories.map((sub, index) => {
+                          const subName = typeof sub === 'object' && sub?.name ? sub.name : String(sub || '');
+                          return <option key={index} value={subName}>{subName}</option>;
+                        })}
+                        </select>
+                        {product.categoryId && (
+                          <button
+                            type="button"
+                            className="btn-create"
+                            onClick={() => handleOpenCategoryDialog('add', 'subcategory', { categoryId: product.categoryId })}
+                            title="Create New Subcategory"
+                          >
+                            <FiPlus /> Create Subcategory
+                          </button>
+                        )}
+                      </div>
                   </div>
               </div>
               <div className="form-row">
@@ -444,7 +505,10 @@ function ProductForm() {
                       <label>Tag / Offer Type</label>
                       <select name="tag" value={product.tag} onChange={handleChange}>
                         <option value="">Select a Tag</option>
-                        {tags.map(tag => <option key={tag} value={tag}>{tag}</option>)}
+                        {tags.map(tag => {
+                          const tagName = typeof tag === 'object' ? JSON.stringify(tag) : String(tag || '');
+                          return <option key={tag} value={tagName}>{tagName}</option>;
+                        })}
                       </select>
                   </div>
               </div>
@@ -544,8 +608,256 @@ function ProductForm() {
       </form>
 
       <VariantDialog isOpen={isVariantDialogOpen} onClose={closeVariantDialog} onSave={handleSaveVariant} variant={editingVariant} />
+
+      {isCategoryDialogOpen && (
+        <CategoryFormDialog
+          isOpen={isCategoryDialogOpen}
+          onClose={handleCloseCategoryDialog}
+          currentUser={currentUser}
+          {...categoryDialogData}
+          onCategoryCreated={(updatedCategory) => {
+            // Refresh categories after creation
+            if (allCategories) {
+              const updatedCategories = allCategories.map(cat =>
+                cat.id === updatedCategory.id ? updatedCategory : cat
+              );
+              if (!allCategories.find(cat => cat.id === updatedCategory.id)) {
+                // New category was added
+                updatedCategories.push(updatedCategory);
+              }
+              setCategories(updatedCategories);
+            }
+            // If this was a subcategory operation, refresh subcategories
+            if (categoryDialogData?.type === 'subcategory' && updatedCategory.id === product.categoryId) {
+              const safeSubcategories = Array.isArray(updatedCategory.subcategories) 
+                ? updatedCategory.subcategories 
+                : [];
+              setSubcategories(safeSubcategories);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
+
+// Category Form Dialog Component (copied from ManageCategories.jsx)
+const CategoryFormDialog = ({ isOpen, onClose, mode, type, data, currentUser, onCategoryCreated }) => {
+  const [name, setName] = useState(data?.name || '');
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(data?.image || null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    const handleEsc = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [onClose]);
+
+  const title = `${mode === 'add' ? 'Add' : 'Edit'} ${type === 'category' ? 'Category' : 'Subcategory'}`;
+
+  const handleImagePick = (file) => {
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const onFileInputChange = (e) => handleImagePick(e.target.files[0]);
+
+  const triggerFileDialog = () => {
+    if (!isLoading) fileInputRef.current?.click();
+  };
+
+  const onKeyDownUpload = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      triggerFileDialog();
+    }
+  };
+
+  const onDragEnter = (e) => { e.preventDefault(); e.stopPropagation(); setDragActive(true); };
+  const onDragLeave = (e) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); };
+  const onDragOver = (e) => { e.preventDefault(); e.stopPropagation(); };
+  const onDrop = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    setDragActive(false);
+    if (e.dataTransfer.files?.[0]) handleImagePick(e.dataTransfer.files[0]);
+  };
+
+  const removeImage = () => {
+    setImageFile(null);
+    setImagePreview(null);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    if (!name || (!imageFile && mode === 'add' && !imagePreview)) {
+      setErrorMsg('Name and image are required.');
+      return;
+    }
+    setIsLoading(true);
+    try {
+      let imageUrl = data?.image;
+      if (imageFile) {
+        const storageRef = ref(storage, `category_images/${Date.now()}_${imageFile.name}`);
+        await uploadBytes(storageRef, imageFile);
+        imageUrl = await getDownloadURL(storageRef);
+      }
+      const payload = { name, image: imageUrl };
+      if (type === 'category') {
+        if (mode === 'add') {
+          const docRef = await addDoc(collection(db, 'categories'), {
+            ...payload,
+            timestamp: serverTimestamp(),
+            added_by: currentUser.uid,
+            subcategories: [],
+          });
+          // Call the callback with the new category
+          if (onCategoryCreated) {
+            onCategoryCreated({ id: docRef.id, ...payload, subcategories: [] });
+          }
+        } else {
+          await updateDoc(doc(db, 'categories', data.id), payload);
+        }
+      } else {
+        // Handle subcategory creation/editing
+        const categoryDocRef = doc(db, 'categories', data.categoryId);
+        if (mode === 'add') {
+          await updateDoc(categoryDocRef, { subcategories: arrayUnion(payload) });
+        } else {
+          // For editing subcategory, we need to replace the old one with the new one
+          const categoryDoc = await getDoc(categoryDocRef);
+          const existingSubcategories = categoryDoc.data().subcategories || [];
+          const subIndex = existingSubcategories.findIndex(
+            s => s.name === data.name && s.image === data.image
+          );
+          if (subIndex > -1) {
+            existingSubcategories[subIndex] = payload;
+            await updateDoc(categoryDocRef, { subcategories: existingSubcategories });
+          }
+        }
+        // Refresh subcategories after creation/editing
+        if (data.categoryId) {
+          const updatedCategoryDoc = await getDoc(categoryDocRef);
+          const updatedCategory = { id: data.categoryId, ...updatedCategoryDoc.data() };
+          if (onCategoryCreated) {
+            onCategoryCreated(updatedCategory);
+          }
+        }
+      }
+      onClose();
+    } catch (error) {
+      console.error(error);
+      setErrorMsg(`Failed to ${mode} ${type}.`);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="dialog-overlay" onClick={onClose} aria-modal="true" role="dialog">
+      <div
+        className="dialog-box"
+        onClick={(e) => e.stopPropagation()}
+        aria-label={title}
+      >
+        <div className="dialog-header">
+          <h3>{title}</h3>
+          <button
+            type="button"
+            className="icon-btn close-btn"
+            onClick={onClose}
+            aria-label="Close dialog"
+          >×</button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="dialog-form">
+          <div className="form-group">
+            <label>Name</label>
+            <input
+              type="text"
+              value={name}
+              placeholder="Enter name..."
+              onChange={(e) => setName(e.target.value)}
+              disabled={isLoading}
+              required
+            />
+          </div>
+
+          <div
+            className={`form-group drop-zone ${dragActive ? 'drag-active' : ''}`}
+            onDragEnter={onDragEnter}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+          >
+            <label>Image</label>
+            <div className="drop-zone-inner">
+              {imagePreview ? (
+                <div className="preview-wrapper">
+                  <img src={imagePreview} alt="Preview" className="image-preview" />
+                  <div className="preview-actions">
+                    <button
+                      type="button"
+                      onClick={triggerFileDialog}
+                      className="icon-btn"
+                    >
+                      Change
+                    </button>
+                    <button type="button" onClick={removeImage} className="icon-btn danger">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className="placeholder"
+                  role="button"
+                  tabIndex={0}
+                  onClick={triggerFileDialog}
+                  onKeyDown={onKeyDownUpload}
+                >
+                  <FiImage />
+                  <p>Drag & drop or click to upload</p>
+                </div>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={onFileInputChange}
+                disabled={isLoading}
+              />
+            </div>
+          </div>
+
+          {errorMsg && <div className="form-error" role="alert">{errorMsg}</div>}
+
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={onClose}
+              disabled={isLoading}
+            >Cancel</button>
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={isLoading}
+            >
+              {isLoading ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
 
 export default ProductForm;

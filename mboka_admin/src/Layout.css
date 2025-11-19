@@ -8,12 +8,12 @@
 
 .main-area {
   flex-grow: 1;
-  padding-left: 252px; /* Default sidebar width */
+  padding-left: 240px; /* Updated sidebar width */
   transition: padding-left 0.25s ease;
 }
 
 .app-shell.collapsed .main-area {
-  padding-left: 80px; /* Collapsed sidebar width */
+  padding-left: 72px; /* Updated collapsed sidebar width */
 }
 
 .main-header {

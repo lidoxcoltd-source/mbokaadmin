@@ -33,11 +33,13 @@ import { HomepageSections } from './HomepageSections.jsx';
 import { StatCard } from './StatCard.jsx';
 import { RecentProducts } from './RecentProducts.jsx';
 import { QuickActions } from './QuickActions.jsx';
+import { usePermissions } from './hooks/usePermissions';
 import { CategoryChart } from './CategoryChart.jsx';
 import './Dashboard.css';
 
 function Dashboard() {
   const navigate = useNavigate();
+  const { permissions, hasPermission, isSuperAdmin } = usePermissions();
 
   // Queries
   const [products, productsLoading] = useFirestoreQuery(
@@ -281,6 +283,18 @@ function Dashboard() {
           >
             <FiPlus /> New Product
           </button>
+          <button
+            className="btn-ghost small"
+            onClick={() => navigate('/privacy-policy')}
+          >
+            Privacy Policy
+          </button>
+          <button
+            className="btn-ghost small"
+            onClick={() => navigate('/terms-of-service')}
+          >
+            Terms of Service
+          </button>
         </div>
       </header>
 
@@ -349,7 +363,7 @@ function Dashboard() {
         <div className="grid-col-span-1">
           <div className="panel">
             <div className="panel-header"><h3>Quick Actions</h3></div>
-            <div className="panel-body"><QuickActions dense /></div>
+            <div className="panel-body"><QuickActions dense permissions={permissions} /></div>
           </div>
         </div>
       </div>

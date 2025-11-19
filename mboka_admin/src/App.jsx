@@ -20,12 +20,21 @@ import ManageDropdownTitlesPage from './ManageDropdownTitlesPage.jsx';
 import AdminRewardsPage from './AdminRewardsPage.jsx';
 import ReportsPage from './ReportsPage.jsx';
 import AnnouncementsPage from './AnnouncementsPage.jsx';
+import AppBlockSettings from './AppBlockSettings.jsx';
+import AdminPermissions from './AdminPermissions.jsx';
 import './theme.css';
+import PrivacyPolicy from './PrivacyPolicy.jsx';
+import PrivacyPolicyEditor from './PrivacyPolicyEditor.jsx';
+import TermsOfService from './TermsOfService.jsx';
+import TermsOfServiceEditor from './TermsOfServiceEditor.jsx';
+import ContactInfoEditor from './ContactInfoEditor.jsx';
 
 function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+      <Route path="/terms-of-service" element={<TermsOfService />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
@@ -46,8 +55,12 @@ function App() {
         <Route path="/rewards" element={<AdminRewardsPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/announcements" element={<AnnouncementsPage />} />
-        <Route path="/settings" element={<div className="page-placeholder">Settings</div>} />
+        <Route path="/settings/app-block" element={<AppBlockSettings />} />
+        <Route path="/settings/admin-permissions" element={<AdminPermissions />} />
         <Route path="/settings/dropdown-titles" element={<ManageDropdownTitlesPage />} />
+        <Route path="/settings/privacy-policy" element={<PrivacyPolicyEditor />} />
+        <Route path="/settings/terms-of-service" element={<TermsOfServiceEditor />} />
+        <Route path="/settings/contact-info" element={<ContactInfoEditor />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
