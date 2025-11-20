@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker, FiLock, FiShield, FiFileText, FiFile, FiPhone } from 'react-icons/fi';
+import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker, FiLock, FiShield, FiFileText, FiFile, FiPhone, FiUserCheck } from 'react-icons/fi';
 import { usePermissions } from '../hooks/usePermissions';
 import { useAuthContext } from '../auth/AuthContext';
 import './Sidebar.css';
@@ -24,7 +24,8 @@ const NAV_ITEMS = [
   { to: '/settings/dropdown-titles', label: 'Dropdown Titles', icon: <FiSettings />, permission: 'canManageDropdownTitles' },
   { to: '/settings/privacy-policy', label: 'Privacy Policy', icon: <FiFileText />, permission: 'canManagePermissions' },
   { to: '/settings/terms-of-service', label: 'Terms of Service', icon: <FiFile />, permission: 'canManagePermissions' },
-  { to: '/settings/contact-info', label: 'Contact Info', icon: <FiPhone />, permission: 'canManagePermissions' }
+  { to: '/settings/contact-info', label: 'Contact Info', icon: <FiPhone />, permission: 'canManagePermissions' },
+  { to: '/settings/beta-testers', label: 'Beta Testers', icon: <FiUserCheck />, permission: 'canManagePermissions' }
 ];
 
 function Sidebar({ collapsed, onToggle, onLogout }) {

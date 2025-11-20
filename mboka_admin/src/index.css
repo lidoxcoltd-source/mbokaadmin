@@ -5,8 +5,8 @@ html, body { height: 100%; }
 body {
   margin: 0;
   font-family: var(--font-stack);
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--bg-color);
+  color: var(--text-color);
   -webkit-font-smoothing: antialiased;
 }
 

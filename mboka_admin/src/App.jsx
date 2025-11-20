@@ -28,6 +28,9 @@ import PrivacyPolicyEditor from './PrivacyPolicyEditor.jsx';
 import TermsOfService from './TermsOfService.jsx';
 import TermsOfServiceEditor from './TermsOfServiceEditor.jsx';
 import ContactInfoEditor from './ContactInfoEditor.jsx';
+import BetaTesterSignup from './BetaTesterSignup.jsx';
+import BetaTestersAdmin from './BetaTestersAdmin.jsx';
+import MobileAppPreview from './MobileAppPreview.jsx';
 
 function App() {
   return (
@@ -35,6 +38,8 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/privacy-policy" element={<PrivacyPolicy />} />
       <Route path="/terms-of-service" element={<TermsOfService />} />
+      <Route path="/beta-signup" element={<BetaTesterSignup />} />
+      <Route path="/mobile-home" element={<MobileAppPreview />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
@@ -61,6 +66,7 @@ function App() {
         <Route path="/settings/privacy-policy" element={<PrivacyPolicyEditor />} />
         <Route path="/settings/terms-of-service" element={<TermsOfServiceEditor />} />
         <Route path="/settings/contact-info" element={<ContactInfoEditor />} />
+        <Route path="/settings/beta-testers" element={<BetaTestersAdmin />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

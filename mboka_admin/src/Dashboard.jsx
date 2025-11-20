@@ -295,6 +295,18 @@ function Dashboard() {
           >
             Terms of Service
           </button>
+          <button
+            className="btn-ghost small"
+            onClick={() => navigate('/beta-signup')}
+          >
+            Beta Tester
+          </button>
+          <button
+            className="btn-ghost small"
+            onClick={() => navigate('/mobile-home')}
+          >
+            Mobile Preview
+          </button>
         </div>
       </header>
 
