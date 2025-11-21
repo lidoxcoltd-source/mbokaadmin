@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FiShoppingBag, FiPackage, FiTrendingUp, FiLock, FiArrowRight, FiCheckCircle } from 'react-icons/fi';
+import mbokaIcon from './assets/mbokaicon.png';
 import './SellerWelcome.css';
 
 function SellerWelcome() {
@@ -56,7 +57,7 @@ function SellerWelcome() {
       <div className="welcome-hero">
         <div className="hero-content">
           <div className="hero-logo">
-            <FiShoppingBag size={48} />
+            <img src={mbokaIcon} alt="Mboka Logo" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
           </div>
           <h1>Karibu Mboka Online</h1>
           <p className="hero-subtitle">
