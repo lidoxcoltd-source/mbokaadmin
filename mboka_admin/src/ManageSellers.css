@@ -1,23 +1,40 @@
-/* ManageSellers.css */
+/* ManageSellers.css - Updated to match website theme */
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeSlideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
 
 .manage-sellers {
-  padding: 2rem;
-  max-width: 1400px;
-  margin: 0 auto;
+  padding: 1.25rem 2rem;
+  background: var(--bg-color);
+  min-height: 100%;
+  animation: fadeSlideUp .25s ease-out both;
 }
 
 .access-denied {
   text-align: center;
   padding: 4rem 2rem;
+  animation: popIn .3s ease-out both;
 }
 
 .access-denied h2 {
-  color: #ef4444;
+  color: var(--color-danger);
   margin-bottom: 1rem;
 }
 
 .access-denied p {
-  color: #6b7280;
+  color: var(--muted-text-color);
   font-size: 1.1rem;
 }
 
@@ -27,18 +44,19 @@
   align-items: center;
   margin-bottom: 2rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border-color);
+  animation: fadeSlideDown .25s ease-out both;
 }
 
 .header-content h1 {
   font-size: 2rem;
   font-weight: 700;
   margin: 0 0 0.5rem 0;
-  color: #1f2937;
+  color: var(--text-color);
 }
 
 .header-content p {
-  color: #6b7280;
+  color: var(--muted-text-color);
   margin: 0;
   font-size: 1rem;
 }
@@ -48,6 +66,7 @@
   gap: 1rem;
   margin-bottom: 2rem;
   align-items: center;
+  animation: fadeSlideDown .25s ease-out .1s both;
 }
 
 .search-box {
@@ -61,64 +80,70 @@
   left: 1rem;
   top: 50%;
   transform: translateY(-50%);
-  color: #6b7280;
+  color: var(--muted-text-color);
 }
 
 .search-box input {
   width: 100%;
   padding: 0.75rem 1rem 0.75rem 2.5rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   font-size: 1rem;
-  transition: border-color 0.3s ease;
+  background: var(--surface-color);
+  color: var(--text-color);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .search-box input:focus {
   outline: none;
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
 }
 
 .filter-select select {
   padding: 0.75rem 1rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
   font-size: 1rem;
-  background: white;
+  background: var(--surface-color);
+  color: var(--text-color);
   cursor: pointer;
-  transition: border-color 0.3s ease;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .filter-select select:focus {
   outline: none;
-  border-color: #7c3aed;
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(var(--color-primary-rgb), 0.1);
 }
 
 .sellers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
   gap: 1.5rem;
+  animation: fadeSlideUp .25s ease-out .2s both;
 }
 
 .seller-card {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 1px solid #e5e7eb;
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
   overflow: hidden;
   transition: all 0.3s ease;
+  animation: popIn .3s ease-out both;
 }
 
 .seller-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-primary);
 }
 
 .card-header {
   padding: 1.5rem;
-  background: linear-gradient(135deg, #f8fafc, #f1f5f9);
-  border-bottom: 1px solid #e5e7eb;
+  background: linear-gradient(135deg, rgba(var(--color-primary-rgb), 0.05), rgba(var(--color-primary-accent-rgb), 0.05));
+  border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -134,17 +159,17 @@
 .seller-icon {
   width: 40px;
   height: 40px;
-  color: #7c3aed;
-  background: rgba(124, 58, 237, 0.1);
+  color: var(--color-primary);
+  background: rgba(var(--color-primary-rgb), 0.1);
   padding: 8px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }
 
 .seller-info h3 {
   margin: 0 0 0.5rem 0;
   font-size: 1.25rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text-color);
 }
 
 .seller-details {
@@ -157,7 +182,7 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: #6b7280;
+  color: var(--muted-text-color);
   font-size: 0.9rem;
 }
 
@@ -178,15 +203,15 @@
 }
 
 .status-badge .status-icon.approved {
-  color: #10b981;
+  color: var(--color-success);
 }
 
 .status-badge .status-icon.rejected {
-  color: #ef4444;
+  color: var(--color-danger);
 }
 
 .status-badge .status-icon.pending {
-  color: #f59e0b;
+  color: var(--color-warning);
 }
 
 .card-content {
@@ -198,7 +223,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem 0;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .content-row:last-child {
@@ -207,17 +232,17 @@
 
 .label {
   font-weight: 500;
-  color: #6b7280;
+  color: var(--muted-text-color);
 }
 
 .value {
-  color: #1f2937;
+  color: var(--text-color);
 }
 
 .card-actions {
   padding: 1rem 1.5rem;
-  background: #f8fafc;
-  border-top: 1px solid #e5e7eb;
+  background: rgba(var(--bg-color-rgb), 0.5);
+  border-top: 1px solid var(--border-color);
   display: flex;
   gap: 0.5rem;
   justify-content: flex-end;
@@ -230,11 +255,11 @@
   width: 36px;
   height: 36px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.3s ease;
   font-size: 1rem;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-sm);
 }
 
 .action-btn svg {
@@ -245,9 +270,9 @@
 }
 
 .action-btn.approve {
-  background: #10b981;
+  background: var(--color-success);
   color: white;
-  border: 2px solid #10b981;
+  border: 2px solid var(--color-success);
 }
 
 .action-btn.approve:hover:not(:disabled) {
@@ -257,9 +282,9 @@
 }
 
 .action-btn.reject {
-  background: #ef4444;
+  background: var(--color-danger);
   color: white;
-  border: 2px solid #ef4444;
+  border: 2px solid var(--color-danger);
 }
 
 .action-btn.reject:hover:not(:disabled) {
@@ -269,9 +294,9 @@
 }
 
 .action-btn.delete {
-  background: #ef4444;
+  background: var(--color-danger);
   color: white;
-  border: 2px solid #ef4444;
+  border: 2px solid var(--color-danger);
 }
 
 .action-btn.delete:hover:not(:disabled) {
@@ -284,9 +309,9 @@
   opacity: 0.4;
   cursor: not-allowed;
   transform: none;
-  background: #9ca3af !important;
-  border-color: #9ca3af !important;
-  color: #6b7280 !important;
+  background: var(--muted-text-color) !important;
+  border-color: var(--muted-text-color) !important;
+  color: var(--surface-color) !important;
 }
 
 .spin {
@@ -308,17 +333,19 @@
   align-items: center;
   justify-content: center;
   padding: 3rem;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 1px solid #e5e7eb;
-  color: #6b7280;
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
+  color: var(--muted-text-color);
+  animation: popIn .3s ease-out both;
 }
 
 .loading-card svg {
   width: 32px;
   height: 32px;
   margin-bottom: 1rem;
+  color: var(--color-primary);
 }
 
 .empty-state {
@@ -327,12 +354,13 @@
   align-items: center;
   justify-content: center;
   padding: 3rem;
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 1px solid #e5e7eb;
+  background: var(--surface-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border-color);
   text-align: center;
-  color: #6b7280;
+  color: var(--muted-text-color);
+  animation: popIn .3s ease-out both;
 }
 
 .empty-icon {
@@ -340,11 +368,12 @@
   height: 48px;
   margin-bottom: 1rem;
   opacity: 0.5;
+  color: var(--muted-text-color);
 }
 
 .empty-state h3 {
   margin: 0 0 0.5rem 0;
-  color: #1f2937;
+  color: var(--text-color);
 }
 
 .empty-state p {
