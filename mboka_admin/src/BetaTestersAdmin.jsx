@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from './firebaseConfig';
 import { collection, getDocs, orderBy, query, doc, updateDoc } from 'firebase/firestore';
-import { FiMail, FiUser, FiPhone, FiCalendar, FiCheckCircle, FiXCircle, FiLoader, FiDownload, FiMessageSquare } from 'react-icons/fi';
+import { FiMail, FiUser, FiPhone, FiCalendar, FiCheckCircle, FiXCircle, FiLoader, FiDownload, FiMessageSquare, FiEdit2, FiCheck, FiX } from 'react-icons/fi';
 import './BetaTestersAdmin.css';
 
 function BetaTestersAdmin() {
@@ -10,6 +10,8 @@ function BetaTestersAdmin() {
   const [filter, setFilter] = useState('all'); // all, pending, invited, completed
   const [updating, setUpdating] = useState(null);
   const [showMessageEditor, setShowMessageEditor] = useState(false);
+  const [editingPhone, setEditingPhone] = useState(null);
+  const [phoneEditValue, setPhoneEditValue] = useState('');
   const [customMessage, setCustomMessage] = useState(() => {
     return localStorage.getItem('whatsappMessage') || `Habari {name}! 👋
 
@@ -142,6 +144,46 @@ Ukiona changamoto yoyote au una wazo la kuboresha, tafadhali nitumie.
 Asante kwa ushirikiano—tujenge app bora ya kununua mtandaoni Tanzania! 🇹🇿🛒`;
     setCustomMessage(defaultMessage);
     localStorage.setItem('whatsappMessage', defaultMessage);
+  };
+
+  const startEditingPhone = (tester) => {
+    setEditingPhone(tester.id);
+    setPhoneEditValue(tester.phone);
+  };
+
+  const cancelEditingPhone = () => {
+    setEditingPhone(null);
+    setPhoneEditValue('');
+  };
+
+  const savePhoneNumber = async (testerId) => {
+    if (!phoneEditValue.trim()) {
+      alert('Phone number cannot be empty');
+      return;
+    }
+
+    setUpdating(testerId);
+    try {
+      const testerRef = doc(db, 'beta_testers', testerId);
+      await updateDoc(testerRef, {
+        phone: phoneEditValue.trim()
+      });
+
+      // Update local state
+      setTesters(prev => prev.map(tester =>
+        tester.id === testerId
+          ? { ...tester, phone: phoneEditValue.trim() }
+          : tester
+      ));
+
+      setEditingPhone(null);
+      setPhoneEditValue('');
+    } catch (error) {
+      console.error('Error updating phone number:', error);
+      alert('Failed to update phone number. Please try again.');
+    } finally {
+      setUpdating(null);
+    }
   };
 
   const getFilteredTesters = () => {
@@ -311,7 +353,45 @@ Asante kwa ushirikiano—tujenge app bora ya kununua mtandaoni Tanzania! 🇹�
                     </span>
                     <span className="meta-item">
                       <FiPhone />
-                      {tester.phone}
+                      {editingPhone === tester.id ? (
+                        <div className="phone-edit-container">
+                          <input
+                            type="tel"
+                            value={phoneEditValue}
+                            onChange={(e) => setPhoneEditValue(e.target.value)}
+                            placeholder="+255 XXX XXX XXX"
+                            className="phone-edit-input"
+                            autoFocus
+                          />
+                          <button
+                            className="phone-edit-btn save"
+                            onClick={() => savePhoneNumber(tester.id)}
+                            disabled={updating === tester.id}
+                            title="Save phone number"
+                          >
+                            {updating === tester.id ? <FiLoader className="spin" /> : <FiCheck />}
+                          </button>
+                          <button
+                            className="phone-edit-btn cancel"
+                            onClick={cancelEditingPhone}
+                            disabled={updating === tester.id}
+                            title="Cancel editing"
+                          >
+                            <FiX />
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="phone-display">
+                          {tester.phone}
+                          <button
+                            className="phone-edit-trigger"
+                            onClick={() => startEditingPhone(tester)}
+                            title="Edit phone number"
+                          >
+                            <FiEdit2 />
+                          </button>
+                        </span>
+                      )}
                     </span>
                     <span className="meta-item">
                       <FiCalendar />

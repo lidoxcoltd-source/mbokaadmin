@@ -31,6 +31,8 @@ import ContactInfoEditor from './ContactInfoEditor.jsx';
 import BetaTesterSignup from './BetaTesterSignup.jsx';
 import BetaTestersAdmin from './BetaTestersAdmin.jsx';
 import MobileAppPreview from './MobileAppPreview.jsx';
+import SellerProductForm from './SellerProductForm.jsx';
+import ManageSellerSubmissions from './ManageSellerSubmissions.jsx';
 
 function App() {
   return (
@@ -40,10 +42,12 @@ function App() {
       <Route path="/terms-of-service" element={<TermsOfService />} />
       <Route path="/beta-signup" element={<BetaTesterSignup />} />
       <Route path="/mobile-home" element={<MobileAppPreview />} />
+      <Route path="/seller-submit" element={<SellerProductForm />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/products" element={<ManageProducts />} />
+        <Route path="/seller-submissions" element={<ManageSellerSubmissions />} />
         <Route path="/products/new" element={<ProductForm />} />
         <Route path="/products/edit/:productId" element={<ProductForm />} />
         <Route path="/orders" element={<ManageOrders />} />

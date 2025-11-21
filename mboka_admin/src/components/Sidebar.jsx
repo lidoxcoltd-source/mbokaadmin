@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker, FiLock, FiShield, FiFileText, FiFile, FiPhone, FiUserCheck } from 'react-icons/fi';
+import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker, FiLock, FiShield, FiFileText, FiFile, FiPhone, FiUserCheck, FiShoppingBag } from 'react-icons/fi';
 import { usePermissions } from '../hooks/usePermissions';
 import { useAuthContext } from '../auth/AuthContext';
 import './Sidebar.css';
@@ -8,6 +8,7 @@ import './Sidebar.css';
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: <FiGrid />, permission: null }, // Everyone can see dashboard
   { to: '/products', label: 'Products', icon: <FiPackage />, permission: 'canManageProducts' },
+  { to: '/seller-submissions', label: 'Seller Submissions', icon: <FiShoppingBag />, permission: 'canManageProducts' },
   { to: '/categories', label: 'Categories', icon: <FiGrid />, permission: 'canManageCategories' },
   { to: '/sections', label: ' Sections', icon: <FiLayout />, permission: 'canManageSections' },
   { to: '/coupons', label: 'Coupons', icon: <FiGrid />, permission: 'canManageCoupons' },

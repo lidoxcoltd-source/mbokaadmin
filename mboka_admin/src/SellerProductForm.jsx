@@ -1,0 +1,378 @@
+import React, { useState } from 'react';
+import { db } from './firebaseConfig';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText } from 'react-icons/fi';
+import './SellerProductForm.css';
+
+function SellerProductForm() {
+  const [formData, setFormData] = useState({
+    productName: '',
+    productDescription: '',
+    price: '',
+    quantity: '',
+    shopLocation: '',
+    phoneNumber: '',
+    additionalNotes: '',
+    agreeToTerms: false
+  });
+
+  const [images, setImages] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleInputChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: type === 'checkbox' ? checked : value
+    }));
+    setError('');
+  };
+
+  const handleImageUpload = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length + images.length > 5) {
+      setError('Unaweza kupakia picha 5 tu kwa kila bidhaa');
+      return;
+    }
+
+    const newImages = files.map(file => ({
+      file,
+      preview: URL.createObjectURL(file)
+    }));
+
+    setImages(prev => [...prev, ...newImages]);
+  };
+
+  const removeImage = (index) => {
+    setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (!formData.productName || !formData.price || !formData.quantity ||
+        !formData.shopLocation || !formData.phoneNumber) {
+      setError('Tafadhali jaza sehemu zote zinazohitajika');
+      return;
+    }
+
+    if (!formData.agreeToTerms) {
+      setError('Tafadhali kubali masharti ya kufanya kazi nasi');
+      return;
+    }
+
+    if (!/^\d+$/.test(formData.quantity)) {
+      setError('Idadi ya bidhaa lazima iwe namba');
+      return;
+    }
+
+    if (!/^\d+(\.\d{1,2})?$/.test(formData.price)) {
+      setError('Bei lazima iwe namba sahihi (mfano: 15000 au 15000.50)');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+
+    try {
+      // Upload images to Firebase Storage (placeholder - would need implementation)
+      const imageUrls = []; // This would be populated with uploaded image URLs
+
+      await addDoc(collection(db, 'seller_submissions'), {
+        ...formData,
+        images: imageUrls,
+        submittedAt: serverTimestamp(),
+        status: 'pending_review',
+        price: parseFloat(formData.price),
+        quantity: parseInt(formData.quantity)
+      });
+
+      setSubmitted(true);
+    } catch (error) {
+      console.error('Error submitting seller form:', error);
+      setError('Imeshindikana kutuma. Tafadhali jaribu tena.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (submitted) {
+    return (
+      <div className="seller-form-container">
+        <div className="success-animation">
+          <div className="success-icon">
+            <FiCheckCircle />
+          </div>
+          <h1 className="success-title">Asante kwa Maoni Yako!</h1>
+          <p className="success-message">
+            Tumeipokea maelezo ya bidhaa yako. Timu yetu itakagua na kuwasiliana nawe hivi karibuni
+            kupitia namba ya simu uliyotoa.
+          </p>
+          <div className="success-features">
+            <div className="feature-item">
+              <FiCheckCircle />
+              <span>Tutakagua bidhaa yako ndani ya siku 2-3</span>
+            </div>
+            <div className="feature-item">
+              <FiPhone />
+              <span>Tutawasiliana nawe kupitia namba uliyotoa</span>
+            </div>
+            <div className="feature-item">
+              <FiPackage />
+              <span>Ukikubali, tutaanza ushirikiano mara moja</span>
+            </div>
+          </div>
+          <button
+            className="submit-another-btn"
+            onClick={() => {
+              setSubmitted(false);
+              setFormData({
+                productName: '',
+                productDescription: '',
+                price: '',
+                quantity: '',
+                shopLocation: '',
+                phoneNumber: '',
+                additionalNotes: '',
+                agreeToTerms: false
+              });
+              setImages([]);
+            }}
+          >
+            Wasilisha Bidhaa Nyingine
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="seller-form-container">
+      <div className="form-header">
+        <div className="header-icon">
+          <FiPackage />
+        </div>
+        <h1>Wasilisha Bidhaa Yako</h1>
+        <p>Jaza fomu hapa chini ili tuweze kukagua na kuanza kufanya kazi pamoja</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="seller-form">
+        <div className="form-section">
+          <h3><FiPackage /> Maelezo ya Bidhaa</h3>
+
+          <div className="form-group">
+            <label htmlFor="productName">
+              <FiPackage />
+              Jina la Bidhaa *
+            </label>
+            <input
+              id="productName"
+              name="productName"
+              type="text"
+              value={formData.productName}
+              onChange={handleInputChange}
+              placeholder="Mfano: Sukari ya Kilo, Sabuni ya Aro, dvv."
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="productDescription">
+              <FiFileText />
+              Maelezo ya Bidhaa
+            </label>
+            <textarea
+              id="productDescription"
+              name="productDescription"
+              value={formData.productDescription}
+              onChange={handleInputChange}
+              placeholder="Elezea bidhaa yako kwa undani (aina, ubora, n.k)"
+              rows={3}
+            />
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="price">
+                <FiDollarSign />
+                Bei Utakayotoa (TSH) *
+              </label>
+              <input
+                id="price"
+                name="price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formData.price}
+                onChange={handleInputChange}
+                placeholder="15000"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="quantity">
+                <FiHash />
+                Idadi Inayopatikana *
+              </label>
+              <input
+                id="quantity"
+                name="quantity"
+                type="number"
+                min="1"
+                value={formData.quantity}
+                onChange={handleInputChange}
+                placeholder="50"
+                required
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="form-section">
+          <h3><FiCamera /> Picha za Bidhaa (Hiari)</h3>
+          <div className="image-upload-section">
+            <input
+              type="file"
+              id="imageUpload"
+              multiple
+              accept="image/*"
+              onChange={handleImageUpload}
+              style={{ display: 'none' }}
+            />
+            <label htmlFor="imageUpload" className="upload-btn">
+              <FiCamera />
+              Chagua Picha ({images.length}/5)
+            </label>
+
+            {images.length > 0 && (
+              <div className="image-preview-grid">
+                {images.map((image, index) => (
+                  <div key={index} className="image-preview">
+                    <img src={image.preview} alt={`Preview ${index + 1}`} />
+                    <button
+                      type="button"
+                      className="remove-image"
+                      onClick={() => removeImage(index)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="form-section">
+          <h3><FiMapPin /> Maelezo ya Duka</h3>
+
+          <div className="form-group">
+            <label htmlFor="shopLocation">
+              <FiMapPin />
+              Eneo la Duka *
+            </label>
+            <input
+              id="shopLocation"
+              name="shopLocation"
+              type="text"
+              value={formData.shopLocation}
+              onChange={handleInputChange}
+              placeholder="Mfano: Soko la Mchikichi, Tabora"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="phoneNumber">
+              <FiPhone />
+              Namba ya Simu *
+            </label>
+            <input
+              id="phoneNumber"
+              name="phoneNumber"
+              type="tel"
+              value={formData.phoneNumber}
+              onChange={handleInputChange}
+              placeholder="+255 XXX XXX XXX"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="additionalNotes">
+              <FiFileText />
+              Maelezo Ya Ziada
+            </label>
+            <textarea
+              id="additionalNotes"
+              name="additionalNotes"
+              value={formData.additionalNotes}
+              onChange={handleInputChange}
+              placeholder="Maelezo yoyote ya ziada kuhusu bidhaa au duka lako"
+              rows={2}
+            />
+          </div>
+        </div>
+
+        <div className="form-section terms-section">
+          <h3>Masharti ya Ushirikiano</h3>
+          <div className="terms-content">
+            <div className="terms-text">
+              <p><strong>Masharti Muhimu:</strong></p>
+              <ul>
+                <li>Bei uliyotoa ni ya mwisho na haiwezi kubadilishwa baada ya makubaliano</li>
+                <li>Utatoa bidhaa kwa ubora unaofaa na wakati unaohitajika</li>
+                <li>Utashirikiana na timu yetu kwa ufanisi na uaminifu</li>
+                <li>Utazingatia sheria na kanuni zote za biashara</li>
+                <li>Mawasiliano yatakuwa kupitia namba uliyotoa</li>
+              </ul>
+            </div>
+
+            <div className="terms-agreement">
+              <label className="checkbox-label">
+                <input
+                  type="checkbox"
+                  name="agreeToTerms"
+                  checked={formData.agreeToTerms}
+                  onChange={handleInputChange}
+                  required
+                />
+                <span className="checkmark"></span>
+                Ninakubali kufanya kazi na Mboka Online Shopping kwa masharti yaliyo hapo juu
+              </label>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
+
+        <button
+          type="submit"
+          className="submit-btn"
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <FiLoader className="spin" />
+              Inatuma...
+            </>
+          ) : (
+            <>
+              <FiCheckCircle />
+              Wasilisha Bidhaa
+            </>
+          )}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default SellerProductForm;

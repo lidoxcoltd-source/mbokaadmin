@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from './firebaseConfig';
 import { collection, query, orderBy, startAfter, limit, getDocs, where, doc, getDoc, addDoc, serverTimestamp, deleteDoc, updateDoc } from 'firebase/firestore';
-import { FiSearch, FiCopy, FiEdit, FiTrash2, FiPackage, FiLoader, FiPlus } from 'react-icons/fi';
+import { FiSearch, FiCopy, FiEdit, FiTrash2, FiPackage, FiLoader, FiPlus, FiUpload } from 'react-icons/fi';
+import BulkProductImport from './BulkProductImport';
 import './ManageProducts.css';
 
 const useDebounce = (value, delay) => {
@@ -30,6 +31,11 @@ function ManageProducts() {
   const [isCopying, setIsCopying] = useState(null);
   const [isDeleting, setIsDeleting] = useState(null);
   const [updatingActiveId, setUpdatingActiveId] = useState(null);
+  const [statusFilter, setStatusFilter] = useState('all'); // all, active, inactive
+  const [categoryFilter, setCategoryFilter] = useState('all'); // all, or specific category
+  const [stockFilter, setStockFilter] = useState('all'); // all, in-stock, out-of-stock
+  const [categories, setCategories] = useState([]);
+  const [showBulkImport, setShowBulkImport] = useState(false);
 
   const navigate = useNavigate();
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
@@ -40,16 +46,16 @@ function ManageProducts() {
   });
 
   const fetchProducts = useCallback(async (search, lastVisible) => {
-    if (!hasMore && !lastVisible) return;
+    if (!hasMore && lastVisible) return;
     setIsLoading(true);
 
-    let q = query(
-      collection(db, 'products'),
-      orderBy('timestamp', 'desc'),
-      limit(15)
-    );
+    let q;
 
-    if (search) {
+    // If we have search AND other filters, we need to fetch all and filter client-side
+    const hasOtherFilters = statusFilter !== 'all' || categoryFilter !== 'all' || stockFilter !== 'all';
+
+    if (search && !hasOtherFilters) {
+      // Server-side search only when no other filters
       q = query(
         collection(db, 'products'),
         orderBy('name_lowercase'),
@@ -57,6 +63,33 @@ function ManageProducts() {
         where('name_lowercase', '<=', search + '\uf8ff'),
         limit(15)
       );
+    } else {
+      // Base query for all other cases
+      q = query(
+        collection(db, 'products'),
+        orderBy('timestamp', 'desc'),
+        limit(15)
+      );
+    }
+
+    // Apply status filter
+    if (statusFilter !== 'all') {
+      const isActive = statusFilter === 'active';
+      q = query(q, where('isActive', '==', isActive));
+    }
+
+    // Apply category filter
+    if (categoryFilter !== 'all') {
+      q = query(q, where('category', '==', categoryFilter));
+    }
+
+    // Apply stock filter
+    if (stockFilter !== 'all') {
+      if (stockFilter === 'in-stock') {
+        q = query(q, where('stock', '>', 0));
+      } else if (stockFilter === 'out-of-stock') {
+        q = query(q, where('stock', '==', 0));
+      }
     }
 
     if (lastVisible) {
@@ -65,11 +98,21 @@ function ManageProducts() {
 
     try {
       const snapshot = await getDocs(q);
-      if (snapshot.empty) {
+      let productsData = snapshot.docs;
+
+      // Client-side filtering for search when other filters are active
+      if (search && hasOtherFilters) {
+        productsData = productsData.filter(doc => {
+          const data = doc.data();
+          return data.name_lowercase && data.name_lowercase.includes(search.toLowerCase());
+        });
+      }
+
+      if (productsData.length === 0) {
         setHasMore(false);
       } else {
         setLastDoc(snapshot.docs[snapshot.docs.length - 1]);
-        setProducts(prev => lastVisible ? [...prev, ...snapshot.docs] : snapshot.docs);
+        setProducts(prev => lastVisible ? [...prev, ...productsData] : productsData);
       }
     } catch (e) {
       console.error("Failed to fetch products:", e);
@@ -77,7 +120,7 @@ function ManageProducts() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [hasMore, statusFilter, categoryFilter, stockFilter]);
 
   useEffect(() => {
     setProducts([]);
@@ -85,6 +128,32 @@ function ManageProducts() {
     setHasMore(true);
     fetchProducts(debouncedSearchTerm.toLowerCase(), null);
   }, [debouncedSearchTerm]);
+
+  useEffect(() => {
+    // Reset pagination when filters change
+    setProducts([]);
+    setLastDoc(null);
+    setHasMore(true);
+    fetchProducts(debouncedSearchTerm.toLowerCase(), null);
+  }, [statusFilter, categoryFilter, stockFilter]);
+
+  const fetchCategories = async () => {
+    try {
+      const q = query(collection(db, 'categories'), orderBy('name'));
+      const snapshot = await getDocs(q);
+      const categoryData = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      setCategories(categoryData);
+    } catch (error) {
+      console.error('Error fetching categories:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
 
   const lastProductElementRef = useCallback(node => {
     if (isLoading) return;
@@ -170,6 +239,47 @@ function ManageProducts() {
       <header className="page-header">
         <h1><FiPackage /> Manage Products</h1>
         <div className="header-actions">
+          <div className="filters-section">
+            <div className="filter-group">
+              <label>Status:</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="filter-select"
+              >
+                <option value="all">All Status</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+            <div className="filter-group">
+              <label>Category:</label>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="filter-select"
+              >
+                <option value="all">All Categories</option>
+                {categories.map(category => (
+                  <option key={category.id} value={category.name}>
+                    {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="filter-group">
+              <label>Stock:</label>
+              <select
+                value={stockFilter}
+                onChange={(e) => setStockFilter(e.target.value)}
+                className="filter-select"
+              >
+                <option value="all">All Stock</option>
+                <option value="in-stock">In Stock</option>
+                <option value="out-of-stock">Out of Stock</option>
+              </select>
+            </div>
+          </div>
           <div className="search-bar">
             <FiSearch className="search-icon" />
             <input
@@ -179,6 +289,9 @@ function ManageProducts() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <button className="btn-secondary" onClick={() => setShowBulkImport(true)}>
+            <FiUpload /> Bulk Import
+          </button>
           <button className="btn-primary" onClick={() => navigate('/products/new')}>
             <FiPlus /> Add Product
           </button>
@@ -291,6 +404,20 @@ function ManageProducts() {
           )}
         </div>
       </div>
+
+      {showBulkImport && (
+        <BulkProductImport
+          onClose={() => setShowBulkImport(false)}
+          onImportComplete={() => {
+            setShowBulkImport(false);
+            // Refresh the products list
+            setProducts([]);
+            setLastDoc(null);
+            setHasMore(true);
+            fetchProducts(debouncedSearchTerm.toLowerCase(), null);
+          }}
+        />
+      )}
     </div>
   );
 }

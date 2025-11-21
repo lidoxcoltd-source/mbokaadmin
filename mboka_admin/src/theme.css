@@ -153,3 +153,62 @@ html, body, #root {
   .quick-grid > .col-8,
   .quick-grid > .col-4 { grid-column: span 1; }
 }
+
+/* Quick Actions Button Styles */
+.qa {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: none;
+  border-radius: var(--radius-md);
+  background: var(--surface-color);
+  color: var(--text-color);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+  justify-content: center;
+  box-shadow: var(--shadow-sm);
+}
+
+.qa:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.qa.inventory {
+  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-accent));
+  color: white;
+}
+
+.qa.reports {
+  background: linear-gradient(135deg, var(--color-info), #17a2b8);
+  color: white;
+}
+
+.qa.users {
+  background: linear-gradient(135deg, var(--color-success), #28a745);
+  color: white;
+}
+
+.qa.announcements {
+  background: linear-gradient(135deg, var(--color-warning), #ffc107);
+  color: white;
+}
+
+.qa.block {
+  background: linear-gradient(135deg, var(--color-danger), #dc3545);
+  color: white;
+}
+
+.qa.support {
+  background: var(--surface-color);
+  border: 2px solid var(--border-color);
+  color: var(--text-color);
+}
+
+.qa.seller-form {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  color: white;
+}

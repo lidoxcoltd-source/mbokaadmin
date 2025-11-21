@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiPackage, FiBarChart2, FiLifeBuoy, FiUsers, FiSpeaker, FiLock } from 'react-icons/fi';
+import { FiPackage, FiBarChart2, FiLifeBuoy, FiUsers, FiSpeaker, FiLock, FiExternalLink } from 'react-icons/fi';
 
 export const QuickActions = ({ permissions = {} }) => (
   <div className="panel">
@@ -22,6 +22,14 @@ export const QuickActions = ({ permissions = {} }) => (
       {(permissions && permissions.canBlockApp) && (
         <button className="qa block"><FiLock /> App Block</button>
       )}
+      <a
+        href="/seller-submit"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="qa seller-form"
+      >
+        <FiExternalLink /> Seller Form
+      </a>
       <button className="qa support"><FiLifeBuoy /> Get Support</button>
     </div>
   </div>

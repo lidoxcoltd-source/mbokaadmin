@@ -482,3 +482,95 @@
 .message-editor-actions .btn-secondary:hover {
   background: var(--border-color);
 }
+
+/* Phone Number Editing */
+.phone-edit-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.phone-edit-input {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-size: 0.85rem;
+  min-width: 120px;
+}
+
+.phone-edit-input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.1);
+}
+
+.phone-edit-btn {
+  padding: 4px;
+  border: none;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  width: 24px;
+  height: 24px;
+}
+
+.phone-edit-btn.save {
+  background: var(--color-success);
+  color: white;
+}
+
+.phone-edit-btn.save:hover:not(:disabled) {
+  background: var(--color-success);
+  opacity: 0.9;
+  transform: scale(1.1);
+}
+
+.phone-edit-btn.cancel {
+  background: var(--color-danger);
+  color: white;
+}
+
+.phone-edit-btn.cancel:hover:not(:disabled) {
+  background: var(--color-danger);
+  opacity: 0.9;
+  transform: scale(1.1);
+}
+
+.phone-edit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.phone-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phone-edit-trigger {
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--muted-text-color);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.phone-edit-trigger:hover {
+  background: rgba(0,0,0,0.1);
+  color: var(--text-color);
+}
