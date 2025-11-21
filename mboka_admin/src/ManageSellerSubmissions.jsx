@@ -39,7 +39,7 @@ function ManageSellerSubmissions() {
 
     let q = query(
       collection(db, 'seller_submissions'),
-      orderBy('createdAt', 'desc'),
+      orderBy('submittedAt', 'desc'),
       limit(20)
     );
 
@@ -248,7 +248,7 @@ function ManageSellerSubmissions() {
               <div className="content-row">
                 <div className="info-item">
                   <FiDollarSign />
-                  <span>${submission.suggestedPrice}</span>
+                  <span>${submission.price}</span>
                 </div>
                 <div className="info-item">
                   <FiPackage />
@@ -263,7 +263,7 @@ function ManageSellerSubmissions() {
                 </div>
                 <div className="info-item">
                   <FiPhone />
-                  <span>{submission.sellerPhone}</span>
+                  <span>{submission.phoneNumber}</span>
                 </div>
               </div>
 
@@ -286,7 +286,7 @@ function ManageSellerSubmissions() {
 
             <div className="card-footer">
               <div className="seller-info">
-                <strong>{submission.sellerName}</strong>
+                <strong>Duka: {submission.sellerName}</strong>
                 <span>{new Date(submission.createdAt?.toDate()).toLocaleDateString()}</span>
               </div>
             </div>

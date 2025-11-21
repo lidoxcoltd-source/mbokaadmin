@@ -135,6 +135,14 @@
   min-height: 80px;
 }
 
+.field-note {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted-text-color);
+  font-size: 0.875rem;
+  font-style: italic;
+}
+
 /* Image Upload Section */
 .image-upload-section {
   margin-top: 1rem;
@@ -363,6 +371,27 @@
 
 .submit-another-btn:hover {
   background: var(--color-info);
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.view-submissions-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 2rem;
+  background: var(--color-success);
+  color: white;
+  text-decoration: none;
+  border-radius: var(--radius-md);
+  font-weight: 500;
+  transition: all 0.3s ease;
+  margin-top: 1rem;
+  margin-left: 1rem;
+}
+
+.view-submissions-btn:hover {
+  background: var(--color-success);
   opacity: 0.9;
   transform: translateY(-1px);
 }

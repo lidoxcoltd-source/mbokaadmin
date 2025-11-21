@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker, FiLock, FiShield, FiFileText, FiFile, FiPhone, FiUserCheck, FiShoppingBag } from 'react-icons/fi';
+import { FiGrid, FiPackage, FiShoppingCart, FiUsers, FiBarChart2, FiSettings, FiLogOut, FiChevronLeft, FiChevronRight, FiImage, FiLayout, FiStar, FiSpeaker, FiLock, FiShield, FiFileText, FiFile, FiPhone, FiUserCheck, FiShoppingBag, FiLink } from 'react-icons/fi';
 import { usePermissions } from '../hooks/usePermissions';
 import { useAuthContext } from '../auth/AuthContext';
 import './Sidebar.css';
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
   { to: '/rewards', label: 'Rewards', icon: <FiStar />, permission: 'canManageRewards' },
   { to: '/reports', label: 'Reports', icon: <FiBarChart2 />, permission: 'canViewReports' },
   { to: '/announcements', label: 'Announcements', icon: <FiSpeaker />, permission: 'canManageAnnouncements' },
+  { to: '/url-manager', label: 'URL Manager', icon: <FiLink />, permission: 'canManagePermissions' },
   { to: '/settings/app-block', label: 'App Block', icon: <FiLock />, permission: 'canBlockApp' },
   { to: '/settings/admin-permissions', label: 'Admin Permissions', icon: <FiShield />, permission: 'canManagePermissions' },
   { to: '/settings/dropdown-titles', label: 'Dropdown Titles', icon: <FiSettings />, permission: 'canManageDropdownTitles' },

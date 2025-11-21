@@ -33,6 +33,9 @@ import BetaTestersAdmin from './BetaTestersAdmin.jsx';
 import MobileAppPreview from './MobileAppPreview.jsx';
 import SellerProductForm from './SellerProductForm.jsx';
 import ManageSellerSubmissions from './ManageSellerSubmissions.jsx';
+import SellerDashboard from './SellerDashboard.jsx';
+import SellerWelcome from './SellerWelcome.jsx';
+import UrlManager from './UrlManager.jsx';
 
 function App() {
   return (
@@ -42,7 +45,9 @@ function App() {
       <Route path="/terms-of-service" element={<TermsOfService />} />
       <Route path="/beta-signup" element={<BetaTesterSignup />} />
       <Route path="/mobile-home" element={<MobileAppPreview />} />
+      <Route path="/seller" element={<SellerWelcome />} />
       <Route path="/seller-submit" element={<SellerProductForm />} />
+      <Route path="/seller-dashboard" element={<SellerDashboard />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
@@ -71,6 +76,7 @@ function App() {
         <Route path="/settings/terms-of-service" element={<TermsOfServiceEditor />} />
         <Route path="/settings/contact-info" element={<ContactInfoEditor />} />
         <Route path="/settings/beta-testers" element={<BetaTestersAdmin />} />
+        <Route path="/url-manager" element={<UrlManager />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

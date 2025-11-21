@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { db } from './firebaseConfig';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText } from 'react-icons/fi';
+import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink } from 'react-icons/fi';
 import './SellerProductForm.css';
 
 function SellerProductForm() {
   const [formData, setFormData] = useState({
+    sellerName: '',
     productName: '',
     productDescription: '',
     price: '',
@@ -20,6 +21,17 @@ function SellerProductForm() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    // Load shop name from localStorage if available
+    const storedShopName = localStorage.getItem('sellerShopName');
+    if (storedShopName) {
+      setFormData(prev => ({
+        ...prev,
+        sellerName: storedShopName
+      }));
+    }
+  }, []);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -52,7 +64,7 @@ function SellerProductForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!formData.productName || !formData.price || !formData.quantity ||
+    if (!formData.sellerName || !formData.productName || !formData.price || !formData.quantity ||
         !formData.shopLocation || !formData.phoneNumber) {
       setError('Tafadhali jaza sehemu zote zinazohitajika');
       return;
@@ -129,6 +141,7 @@ function SellerProductForm() {
             onClick={() => {
               setSubmitted(false);
               setFormData({
+                sellerName: '',
                 productName: '',
                 productDescription: '',
                 price: '',
@@ -143,6 +156,17 @@ function SellerProductForm() {
           >
             Wasilisha Bidhaa Nyingine
           </button>
+          <a
+            href="/seller-dashboard"
+            className="view-submissions-btn"
+            onClick={() => {
+              // Store phone number for dashboard access
+              localStorage.setItem('sellerPhone', formData.phoneNumber);
+            }}
+          >
+            <FiExternalLink />
+            Tazama Wasilisho Langu
+          </a>
         </div>
       </div>
     );
@@ -159,6 +183,62 @@ function SellerProductForm() {
       </div>
 
       <form onSubmit={handleSubmit} className="seller-form">
+        <div className="form-section">
+          <h3><FiPhone /> Maelezo ya Mfanyabiashara</h3>
+
+          <div className="form-group">
+            <label htmlFor="sellerName">
+              <FiPackage />
+              Jina la Duka *
+            </label>
+            <input
+              id="sellerName"
+              name="sellerName"
+              type="text"
+              value={formData.sellerName}
+              onChange={handleInputChange}
+              placeholder="Jina la duka lako"
+              required
+              readOnly
+            />
+            <small className="field-note">Jina la duka uliloweka katika ukurasa wa kuanza</small>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label htmlFor="phoneNumber">
+                <FiPhone />
+                Namba ya Simu *
+              </label>
+              <input
+                id="phoneNumber"
+                name="phoneNumber"
+                type="tel"
+                value={formData.phoneNumber}
+                onChange={handleInputChange}
+                placeholder="0755 123 456"
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="shopLocation">
+                <FiMapPin />
+                Mahali pa Duka/Lango *
+              </label>
+              <input
+                id="shopLocation"
+                name="shopLocation"
+                type="text"
+                value={formData.shopLocation}
+                onChange={handleInputChange}
+                placeholder="Mfano: Sokoni Kuu, Dar es Salaam"
+                required
+              />
+            </div>
+          </div>
+        </div>
+
         <div className="form-section">
           <h3><FiPackage /> Maelezo ya Bidhaa</h3>
 
@@ -267,39 +347,7 @@ function SellerProductForm() {
         </div>
 
         <div className="form-section">
-          <h3><FiMapPin /> Maelezo ya Duka</h3>
-
-          <div className="form-group">
-            <label htmlFor="shopLocation">
-              <FiMapPin />
-              Eneo la Duka *
-            </label>
-            <input
-              id="shopLocation"
-              name="shopLocation"
-              type="text"
-              value={formData.shopLocation}
-              onChange={handleInputChange}
-              placeholder="Mfano: Soko la Mchikichi, Tabora"
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="phoneNumber">
-              <FiPhone />
-              Namba ya Simu *
-            </label>
-            <input
-              id="phoneNumber"
-              name="phoneNumber"
-              type="tel"
-              value={formData.phoneNumber}
-              onChange={handleInputChange}
-              placeholder="+255 XXX XXX XXX"
-              required
-            />
-          </div>
+          <h3><FiFileText /> Maelezo Ya Ziada</h3>
 
           <div className="form-group">
             <label htmlFor="additionalNotes">
