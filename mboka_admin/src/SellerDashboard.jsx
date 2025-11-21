@@ -10,6 +10,7 @@ function SellerDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [shopName, setShopName] = useState('');
+  const [sellerApprovalStatus, setSellerApprovalStatus] = useState(null);
 
   useEffect(() => {
     // Check if seller is logged in via localStorage
@@ -22,12 +23,28 @@ function SellerDashboard() {
       return;
     }
 
+    checkSellerApprovalStatus(storedPhone);
     fetchSubmissions(storedPhone);
 
     if (storedShopName) {
       setShopName(storedShopName);
     }
   }, []);
+
+  const checkSellerApprovalStatus = async (phone) => {
+    try {
+      const accountsRef = collection(db, 'seller_accounts');
+      const q = query(accountsRef, where('phone', '==', phone));
+      const querySnapshot = await getDocs(q);
+
+      if (!querySnapshot.empty) {
+        const accountData = querySnapshot.docs[0].data();
+        setSellerApprovalStatus(accountData.approvalStatus || 'pending');
+      }
+    } catch (error) {
+      console.error('Error checking seller approval status:', error);
+    }
+  };
 
   const fetchSubmissions = async (phone) => {
     if (!phone) return;
@@ -64,6 +81,11 @@ function SellerDashboard() {
       console.error('Error deleting submission:', error);
       alert('Imeshindikana kufuta wasilisho.');
     }
+  };
+
+  const handleEdit = (submission) => {
+    // Navigate to SellerProductForm with submission data for editing
+    window.location.href = `/seller-submit?edit=${submission.id}`;
   };
 
   const getStatusIcon = (status) => {
@@ -104,11 +126,30 @@ function SellerDashboard() {
         <div>
           <h1><FiPackage /> Dashboard ya Mfanyabiashara</h1>
           {shopName && <p className="page-header .subtle">Duka: {shopName}</p>}
+          {sellerApprovalStatus && (
+            <div className={`approval-status ${sellerApprovalStatus}`}>
+              <span className="status-icon">
+                {sellerApprovalStatus === 'approved' ? <FiCheckCircle /> :
+                 sellerApprovalStatus === 'rejected' ? <FiXCircle /> : <FiClock />}
+              </span>
+              <span className="status-text">
+                {sellerApprovalStatus === 'approved' ? 'Akaunti Imekubaliwa' :
+                 sellerApprovalStatus === 'rejected' ? 'Akaunti Imekataliwa' : 'Akaunti Inasubiri Ukaguzi'}
+              </span>
+            </div>
+          )}
         </div>
         <div className="header-actions">
-          <a href="/seller-submit" className="btn-primary">
-            <FiPlus /> Wasilisha Bidhaa Mpya
-          </a>
+          {sellerApprovalStatus === 'approved' ? (
+            <a href="/seller-submit" className="btn-primary">
+              <FiPlus /> Wasilisha Bidhaa Mpya
+            </a>
+          ) : (
+            <div className="approval-required">
+              <FiClock className="pending-icon" />
+              <span>Subiri uidhinishaji ili uanze kuwasilisha bidhaa</span>
+            </div>
+          )}
         </div>
       </header>
 
@@ -159,13 +200,22 @@ function SellerDashboard() {
                 </div>
                 <div className="card-actions">
                   {submission.status === 'pending_review' && (
-                    <button
-                      className="action-btn delete"
-                      onClick={() => handleDelete(submission.id)}
-                      title="Futa Wasilisho"
-                    >
-                      <FiTrash2 />
-                    </button>
+                    <>
+                      <button
+                        className="action-btn edit"
+                        onClick={() => handleEdit(submission)}
+                        title="Hariri Wasilisho"
+                      >
+                        <FiEdit />
+                      </button>
+                      <button
+                        className="action-btn delete"
+                        onClick={() => handleDelete(submission.id)}
+                        title="Futa Wasilisho"
+                      >
+                        <FiTrash2 />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

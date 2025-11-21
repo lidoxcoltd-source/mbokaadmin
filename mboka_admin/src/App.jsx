@@ -33,6 +33,7 @@ import BetaTestersAdmin from './BetaTestersAdmin.jsx';
 import MobileAppPreview from './MobileAppPreview.jsx';
 import SellerProductForm from './SellerProductForm.jsx';
 import ManageSellerSubmissions from './ManageSellerSubmissions.jsx';
+import ManageSellers from './ManageSellers.jsx';
 import SellerDashboard from './SellerDashboard.jsx';
 import SellerWelcome from './SellerWelcome.jsx';
 import UrlManager from './UrlManager.jsx';
@@ -58,6 +59,7 @@ function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/products" element={<ManageProducts />} />
         <Route path="/seller-submissions" element={<ManageSellerSubmissions />} />
+        <Route path="/manage-sellers" element={<ManageSellers />} />
         <Route path="/seller-accounts" element={<ManageSellerAccounts />} />
         <Route path="/products/new" element={<ProductForm />} />
         <Route path="/products/edit/:productId" element={<ProductForm />} />

@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { db } from './firebaseConfig';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { db, storage } from './firebaseConfig';
+import { collection, addDoc, serverTimestamp, doc, getDoc, updateDoc } from 'firebase/firestore';
+import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink } from 'react-icons/fi';
 import './SellerProductForm.css';
 
 function SellerProductForm() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get('edit');
+  const isEditMode = Boolean(editId);
+
+  const [sellerApprovalStatus, setSellerApprovalStatus] = useState(null);
 
   useEffect(() => {
     // Check if seller is logged in
@@ -14,8 +20,36 @@ function SellerProductForm() {
     const storedPassword = localStorage.getItem('sellerPassword');
     if (!storedPhone || !storedPassword) {
       navigate('/seller-login');
+      return;
     }
+
+    // Check seller approval status
+    checkSellerApprovalStatus(storedPhone);
   }, [navigate]);
+
+  const checkSellerApprovalStatus = async (phone) => {
+    try {
+      const accountsRef = collection(db, 'seller_accounts');
+      const q = query(accountsRef, where('phone', '==', phone));
+      const querySnapshot = await getDocs(q);
+
+      if (!querySnapshot.empty) {
+        const accountData = querySnapshot.docs[0].data();
+        const approvalStatus = accountData.approvalStatus || 'pending';
+        setSellerApprovalStatus(approvalStatus);
+
+        if (approvalStatus !== 'approved') {
+          alert('Akaunti yako bado haijaidhinishwa na msimamizi. Huwezi kuwasilisha bidhaa mpaka uidhinishwe.');
+          navigate('/seller-dashboard');
+          return;
+        }
+      }
+    } catch (error) {
+      console.error('Error checking seller approval status:', error);
+      alert('Imeshindikana kukagua hali ya akaunti yako.');
+      navigate('/seller-dashboard');
+    }
+  };
   const [formData, setFormData] = useState({
     sellerName: '',
     productName: '',
@@ -44,6 +78,57 @@ function SellerProductForm() {
     }
   }, []);
 
+  useEffect(() => {
+    if (isEditMode && editId) {
+      const loadSubmission = async () => {
+        try {
+          const docRef = doc(db, 'seller_submissions', editId);
+          const docSnap = await getDoc(docRef);
+          
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            // Check if this submission belongs to the current seller
+            const currentPhone = localStorage.getItem('sellerPhone');
+            if (data.phoneNumber !== currentPhone) {
+              setError('Huna ruhusa ya kuhariri wasilisho hili.');
+              return;
+            }
+            
+            // Only allow editing if status is pending_review
+            if (data.status !== 'pending_review') {
+              setError('Huwezi kuhariri wasilisho lililokwisha kaguliwa.');
+              return;
+            }
+            
+            setFormData({
+              sellerName: data.sellerName || '',
+              productName: data.productName || '',
+              productDescription: data.productDescription || '',
+              price: data.price?.toString() || '',
+              quantity: data.quantity?.toString() || '',
+              shopLocation: data.shopLocation || '',
+              phoneNumber: data.phoneNumber || '',
+              additionalNotes: data.additionalNotes || '',
+              agreeToTerms: false // Reset terms for editing
+            });
+            
+            // Set existing images
+            if (data.images && Array.isArray(data.images)) {
+              setImages(data.images.map(url => ({ url, isExisting: true })));
+            }
+          } else {
+            setError('Wasilisho halipatikani.');
+          }
+        } catch (error) {
+          console.error('Error loading submission:', error);
+          setError('Imeshindikana kupakia wasilisho.');
+        }
+      };
+      
+      loadSubmission();
+    }
+  }, [isEditMode, editId]);
+
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
     setFormData(prev => ({
@@ -70,6 +155,56 @@ function SellerProductForm() {
 
   const removeImage = (index) => {
     setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const uploadImages = async () => {
+    if (images.length === 0) return [];
+
+    // Separate existing images (URLs) from new images (files)
+    const existingImages = images.filter(img => img.isExisting || typeof img === 'string');
+    const newImages = images.filter(img => !img.isExisting && img.file);
+
+    // Upload only new images
+    let newImageUrls = [];
+    if (newImages.length > 0) {
+      const uploadPromises = newImages.map(async (image, index) => {
+        const file = image.file;
+        const storageRef = ref(storage, `seller_submissions/${Date.now()}_${index}_${file.name}`);
+        
+        const uploadTask = uploadBytesResumable(storageRef, file);
+        
+        return new Promise((resolve, reject) => {
+          uploadTask.on(
+            'state_changed',
+            (snapshot) => {
+              // Optional: Add upload progress if needed
+            },
+            (error) => {
+              console.error('Upload error:', error);
+              reject(error);
+            },
+            async () => {
+              try {
+                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                resolve(downloadURL);
+              } catch (error) {
+                reject(error);
+              }
+            }
+          );
+        });
+      });
+
+      newImageUrls = await Promise.all(uploadPromises);
+    }
+
+    // Combine existing image URLs with new uploaded URLs
+    const allImageUrls = [
+      ...existingImages.map(img => typeof img === 'string' ? img : img.url),
+      ...newImageUrls
+    ];
+
+    return allImageUrls;
   };
 
   const handleSubmit = async (e) => {
@@ -100,17 +235,30 @@ function SellerProductForm() {
     setError('');
 
     try {
-      // Upload images to Firebase Storage (placeholder - would need implementation)
-      const imageUrls = []; // This would be populated with uploaded image URLs
+      // Upload images to Firebase Storage
+      const imageUrls = await uploadImages();
 
-      await addDoc(collection(db, 'seller_submissions'), {
-        ...formData,
-        images: imageUrls,
-        submittedAt: serverTimestamp(),
-        status: 'pending_review',
-        price: parseFloat(formData.price),
-        quantity: parseInt(formData.quantity)
-      });
+      if (isEditMode) {
+        // Update existing submission
+        const docRef = doc(db, 'seller_submissions', editId);
+        await updateDoc(docRef, {
+          ...formData,
+          images: imageUrls,
+          updatedAt: serverTimestamp(),
+          price: parseFloat(formData.price),
+          quantity: parseInt(formData.quantity)
+        });
+      } else {
+        // Create new submission
+        await addDoc(collection(db, 'seller_submissions'), {
+          ...formData,
+          images: imageUrls,
+          submittedAt: serverTimestamp(),
+          status: 'pending_review',
+          price: parseFloat(formData.price),
+          quantity: parseInt(formData.quantity)
+        });
+      }
 
       setSubmitted(true);
     } catch (error) {
@@ -128,15 +276,17 @@ function SellerProductForm() {
           <div className="success-icon">
             <FiCheckCircle />
           </div>
-          <h1 className="success-title">Asante kwa Maoni Yako!</h1>
+          <h1 className="success-title">{isEditMode ? 'Mabadiliko Yamehifadhiwa!' : 'Asante kwa Maoni Yako!'}</h1>
           <p className="success-message">
-            Tumeipokea maelezo ya bidhaa yako. Timu yetu itakagua na kuwasiliana nawe hivi karibuni
-            kupitia namba ya simu uliyotoa.
+            {isEditMode 
+              ? 'Mabadiliko ya bidhaa yako yamehifadhiwa. Timu yetu itakagua na kuwasiliana nawe hivi karibuni.'
+              : 'Tumeipokea maelezo ya bidhaa yako. Timu yetu itakagua na kuwasiliana nawe hivi karibuni kupitia namba ya simu uliyotoa.'
+            }
           </p>
           <div className="success-features">
             <div className="feature-item">
               <FiCheckCircle />
-              <span>Tutakagua bidhaa yako ndani ya siku 2-3</span>
+              <span>{isEditMode ? 'Mabadiliko yamehifadhiwa' : 'Tutakagua bidhaa yako ndani ya siku 2-3'}</span>
             </div>
             <div className="feature-item">
               <FiPhone />
@@ -144,7 +294,7 @@ function SellerProductForm() {
             </div>
             <div className="feature-item">
               <FiPackage />
-              <span>Ukikubali, tutaanza ushirikiano mara moja</span>
+              <span>{isEditMode ? 'Subiri ukaguzi wa mabadiliko' : 'Ukikubali, tutaanza ushirikiano mara moja'}</span>
             </div>
           </div>
           <button
@@ -189,8 +339,8 @@ function SellerProductForm() {
         <div className="header-icon">
           <FiPackage />
         </div>
-        <h1>Wasilisha Bidhaa Yako</h1>
-        <p>Jaza fomu hapa chini ili tuweze kukagua na kuanza kufanya kazi pamoja</p>
+        <h1>{isEditMode ? 'Hariri Wasilisho Lako' : 'Wasilisha Bidhaa Yako'}</h1>
+        <p>{isEditMode ? 'Hariri maelezo ya bidhaa yako kabla admin hajakagua' : 'Jaza fomu hapa chini ili tuweze kukagua na kuanza kufanya kazi pamoja'}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="seller-form">
@@ -420,12 +570,12 @@ function SellerProductForm() {
           {loading ? (
             <>
               <FiLoader className="spin" />
-              Inatuma...
+              {isEditMode ? 'Inahifadhi...' : 'Inatuma...'}
             </>
           ) : (
             <>
               <FiCheckCircle />
-              Wasilisha Bidhaa
+              {isEditMode ? 'Hifadhi Mabadiliko' : 'Wasilisha Bidhaa'}
             </>
           )}
         </button>

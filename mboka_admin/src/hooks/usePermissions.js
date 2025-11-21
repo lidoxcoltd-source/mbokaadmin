@@ -22,7 +22,9 @@ const DEFAULT_PERMISSIONS = {
     canManageAnnouncements: true,
     canBlockApp: true,
     canManagePermissions: true,
-    canManageDropdownTitles: true
+    canManageDropdownTitles: true,
+    manage_sellers: true,
+    manage_seller_accounts: true
   },
   admin: {
     canManageUsers: false,
@@ -38,7 +40,9 @@ const DEFAULT_PERMISSIONS = {
     canManageAnnouncements: true,
     canBlockApp: false,
     canManagePermissions: false,
-    canManageDropdownTitles: true
+    canManageDropdownTitles: true,
+    manage_sellers: true,
+    manage_seller_accounts: true
   },
   editor: {
     canManageUsers: false,
@@ -54,7 +58,9 @@ const DEFAULT_PERMISSIONS = {
     canManageAnnouncements: false,
     canBlockApp: false,
     canManagePermissions: false,
-    canManageDropdownTitles: false
+    canManageDropdownTitles: false,
+    manage_sellers: false,
+    manage_seller_accounts: false
   }
 };
 

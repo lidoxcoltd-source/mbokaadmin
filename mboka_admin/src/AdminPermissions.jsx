@@ -27,7 +27,9 @@ const DEFAULT_PERMISSIONS = {
     canManageAnnouncements: true,
     canBlockApp: true,
     canManagePermissions: true,
-    canManageDropdownTitles: true
+    canManageDropdownTitles: true,
+    manage_sellers: true,
+    manage_seller_accounts: true
   },
   admin: {
     canManageUsers: false,
@@ -43,7 +45,9 @@ const DEFAULT_PERMISSIONS = {
     canManageAnnouncements: true,
     canBlockApp: false,
     canManagePermissions: false,
-    canManageDropdownTitles: true
+    canManageDropdownTitles: true,
+    manage_sellers: true,
+    manage_seller_accounts: true
   },
   editor: {
     canManageUsers: false,
@@ -59,7 +63,9 @@ const DEFAULT_PERMISSIONS = {
     canManageAnnouncements: false,
     canBlockApp: false,
     canManagePermissions: false,
-    canManageDropdownTitles: false
+    canManageDropdownTitles: false,
+    manage_sellers: false,
+    manage_seller_accounts: false
   }
 };
 
@@ -77,7 +83,9 @@ const PERMISSION_LABELS = {
   canManageAnnouncements: 'Manage Announcements',
   canBlockApp: 'Block App Access',
   canManagePermissions: 'Manage Admin Permissions',
-  canManageDropdownTitles: 'Manage Dropdown Titles'
+  canManageDropdownTitles: 'Manage Dropdown Titles',
+  manage_sellers: 'Manage Sellers',
+  manage_seller_accounts: 'Manage Seller Accounts'
 };
 
 const PERMISSION_ICONS = {
@@ -94,7 +102,9 @@ const PERMISSION_ICONS = {
   canManageAnnouncements: <FiSpeaker />,
   canBlockApp: <FiLock />,
   canManagePermissions: <FiShield />,
-  canManageDropdownTitles: <FiSettings />
+  canManageDropdownTitles: <FiSettings />,
+  manage_sellers: <FiUsers />,
+  manage_seller_accounts: <FiUsers />
 };
 
 function AdminPermissions() {

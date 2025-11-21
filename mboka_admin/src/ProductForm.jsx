@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
 import { doc, getDoc, addDoc, updateDoc, collection, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from 'firebase/storage';
@@ -16,6 +16,7 @@ import { FiPlus, FiImage } from 'react-icons/fi';
 function ProductForm() {
   const { productId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const isEditMode = Boolean(productId);
 
   const [product, setProduct] = useState({
@@ -135,6 +136,27 @@ function ProductForm() {
       fetchProduct();
     }
   }, [productId, isEditMode, navigate]);
+
+  // Handle data from seller submission
+  useEffect(() => {
+    if (location.state?.fromSubmission && location.state?.submissionData) {
+      const submissionData = location.state.submissionData;
+      setProduct(prev => ({
+        ...prev,
+        name: submissionData.name || '',
+        description: submissionData.description || '',
+        price: submissionData.price?.toString() || '',
+        stock: submissionData.stock?.toString() || '',
+        category: submissionData.category || '',
+        shopName: submissionData.shopName || '',
+        shopPhone: submissionData.sellerPhone || '',
+        location: submissionData.location || '',
+        submissionId: submissionData.submissionId || ''
+      }));
+      setHtmlDescription(submissionData.htmlDescription || '');
+      setExistingImageUrls(submissionData.imageUrls || []);
+    }
+  }, [location.state]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -286,8 +308,22 @@ function ProductForm() {
           rating: 4.5,
           isActive: product.isActive,
         };
-        await addDoc(collection(db, 'products'), newProductData);
+        const productRef = await addDoc(collection(db, 'products'), newProductData);
         alert('Product uploaded successfully!');
+        
+        // Update submission status if this was converted from a seller submission
+        if (location.state?.fromSubmission && product.submissionId) {
+          try {
+            await updateDoc(doc(db, 'seller_submissions', product.submissionId), {
+              status: 'converted',
+              convertedAt: serverTimestamp(),
+              convertedProductId: productRef.id
+            });
+          } catch (updateError) {
+            console.error("Error updating submission status:", updateError);
+            // Don't show error to user as the product was created successfully
+          }
+        }
       }
       navigate('/products');
     } catch (error) {
@@ -387,7 +423,15 @@ function ProductForm() {
   return (
     <div className="product-form-container">
       <form onSubmit={handleSubmit} className="product-form">
-        <h2>{isEditMode ? 'Edit Product' : 'Create New Product'}</h2>
+        <div className="form-header">
+          <h2>{isEditMode ? 'Edit Product' : 'Create New Product'}</h2>
+          {location.state?.fromSubmission && (
+            <div className="submission-notice">
+              <span className="notice-badge">From Seller Submission</span>
+              <p>Review and edit the product details before publishing</p>
+            </div>
+          )}
+        </div>
 
         <div className="panel">
           <div className="panel-header"><h3>Core Details</h3></div>

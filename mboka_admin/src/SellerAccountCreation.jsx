@@ -78,7 +78,9 @@ function SellerAccountCreation() {
         shopName: shopName,
         createdAt: serverTimestamp(),
         lastLogin: null,
-        isActive: true
+        isActive: true,
+        isApproved: false, // Requires admin approval
+        approvalStatus: 'pending' // pending, approved, rejected
       };
 
       await addDoc(collection(db, 'seller_accounts'), accountData);
@@ -87,9 +89,9 @@ function SellerAccountCreation() {
       localStorage.setItem('sellerPhone', formData.phone.trim());
       localStorage.setItem('sellerPassword', formData.password.trim());
 
-      alert('Akaunti imeundwa kikamilifu!');
+      alert('Akaunti imeundwa kikamilifu! Subiri uidhinishaji kutoka kwa msimamizi ili uanze kuwasilisha bidhaa.');
 
-      // Navigate to dashboard
+      // Navigate to dashboard (but they won't be able to submit until approved)
       setTimeout(() => {
         navigate('/seller-dashboard');
       }, 1000);

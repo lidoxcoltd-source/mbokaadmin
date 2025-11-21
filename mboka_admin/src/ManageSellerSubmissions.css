@@ -180,6 +180,13 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+.action-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+  flex-shrink: 0;
+}
+
 .action-btn.approve {
   background: #10b981;
   color: white;
@@ -216,14 +223,38 @@
   transform: scale(1.1);
 }
 
+.action-btn.convert {
+  background: #3b82f6;
+  color: white;
+  border: 2px solid #3b82f6;
+}
+
+.action-btn.convert:hover:not(:disabled) {
+  background: #2563eb;
+  border-color: #2563eb;
+  transform: scale(1.1);
+}
+
 .action-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.4;
   cursor: not-allowed;
   transform: none;
+  background: #9ca3af !important;
+  border-color: #9ca3af !important;
+  color: #6b7280 !important;
 }
 
 .spin {
   animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .card-content {

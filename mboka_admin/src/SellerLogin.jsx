@@ -62,6 +62,11 @@ function SellerLogin() {
         return;
       }
 
+      if (!accountData.isApproved || accountData.approvalStatus !== 'approved') {
+        alert('Akaunti yako bado haijaidhinishwa na msimamizi. Tafadhali subiri uidhinishaji kabla ya kuendelea.');
+        return;
+      }
+
       // Update last login
       await updateDoc(doc(db, 'seller_accounts', accountDoc.id), {
         lastLogin: serverTimestamp()

@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: <FiGrid />, permission: null }, // Everyone can see dashboard
   { to: '/products', label: 'Products', icon: <FiPackage />, permission: 'canManageProducts' },
   { to: '/seller-submissions', label: 'Seller Submissions', icon: <FiShoppingBag />, permission: 'canManageProducts' },
+  { to: '/manage-sellers', label: 'Manage Sellers', icon: <FiUsers />, permission: 'manage_sellers' },
   { to: '/seller-accounts', label: 'Seller Accounts', icon: <FiUsers />, permission: 'canManageProducts' },
   { to: '/categories', label: 'Categories', icon: <FiGrid />, permission: 'canManageCategories' },
   { to: '/sections', label: ' Sections', icon: <FiLayout />, permission: 'canManageSections' },

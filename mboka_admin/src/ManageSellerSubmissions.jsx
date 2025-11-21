@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from './firebaseConfig';
 import { collection, query, orderBy, startAfter, limit, getDocs, doc, deleteDoc, updateDoc, serverTimestamp, addDoc, getDoc } from 'firebase/firestore';
 import { FiSearch, FiEdit, FiTrash2, FiPackage, FiLoader, FiExternalLink, FiCheckCircle, FiXCircle, FiClock, FiDollarSign, FiMapPin, FiPhone } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import { usePermissions } from './hooks/usePermissions';
 import './ManageSellerSubmissions.css';
 
 const useDebounce = (value, delay) => {
@@ -30,6 +32,8 @@ function ManageSellerSubmissions() {
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all'); // all, pending, approved, rejected
 
+  const navigate = useNavigate();
+  const { hasPermission, isSuperAdmin } = usePermissions();
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const observer = useRef();
 
@@ -125,10 +129,10 @@ function ManageSellerSubmissions() {
         const shopName = localStorage.getItem('sellerShopName') || submissionData.shopName || 'Unknown Shop';
         
         const productData = {
-          name: submissionData.name || 'Unnamed Product',
-          name_lowercase: (submissionData.name || 'Unnamed Product').toLowerCase(),
-          description: submissionData.description || '',
-          htmlDescription: submissionData.description || '',
+          name: submissionData.productName || 'Unnamed Product',
+          name_lowercase: (submissionData.productName || 'Unnamed Product').toLowerCase(),
+          description: submissionData.productDescription || '',
+          htmlDescription: submissionData.productDescription || '',
           price: parseFloat(submissionData.price) || 0,
           stock: parseInt(submissionData.quantity) || 0,
           discount: 0,
@@ -139,13 +143,13 @@ function ManageSellerSubmissions() {
           variants: [],
           createdAt: serverTimestamp(),
           timestamp: serverTimestamp(),
-          userId: submissionData.phone || null, // Use phone as user ID
+          userId: submissionData.phoneNumber || null, // Use phone as user ID
           globe: true,
           sold: 0,
           rating: 4.5,
           isActive: true,
           shopName: shopName,
-          sellerPhone: submissionData.phone,
+          sellerPhone: submissionData.phoneNumber,
           submissionId: id // Reference to original submission
         };
         
@@ -161,6 +165,29 @@ function ManageSellerSubmissions() {
     } finally {
       setUpdatingStatusId(null);
     }
+  };
+
+  const handleConvertToProduct = (submission) => {
+    // Navigate to ProductForm with submission data
+    navigate('/products/new', {
+      state: {
+        fromSubmission: true,
+        submissionData: {
+          name: submission.productName || '',
+          description: submission.productDescription || '',
+          htmlDescription: submission.productDescription || '',
+          price: submission.price || '',
+          stock: submission.quantity || '',
+          category: submission.category || '',
+          imageUrls: submission.images || [],
+          images: submission.images || [],
+          shopName: submission.sellerName || '',
+          sellerPhone: submission.phoneNumber || '',
+          location: submission.shopLocation || '',
+          submissionId: submission.id
+        }
+      }
+    });
   };
 
   const getStatusIcon = (status) => {
@@ -270,6 +297,15 @@ function ManageSellerSubmissions() {
                 >
                   {updatingStatusId === submission.id ? <FiLoader className="spin" /> : <FiXCircle />}
                 </button>
+                {submission.status === 'approved' && (hasPermission('manage_products') || isSuperAdmin) && (
+                  <button
+                    className="action-btn convert"
+                    onClick={() => handleConvertToProduct(submission)}
+                    title="Convert to Product"
+                  >
+                    <FiPackage />
+                  </button>
+                )}
                 <button
                   className="action-btn delete"
                   onClick={() => handleDelete(submission.id)}
