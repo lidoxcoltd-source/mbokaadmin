@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { db } from './firebaseConfig';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { FiMail, FiUser, FiPhone, FiMapPin, FiCheckCircle, FiLoader, FiShoppingBag, FiStar, FiZap } from 'react-icons/fi';
+import { FiMail, FiUser, FiPhone, FiMapPin, FiCheckCircle, FiLoader, FiShoppingBag, FiStar, FiZap, FiMessageSquare } from 'react-icons/fi';
 import './BetaTesterSignup.css';
 
 function BetaTesterSignup() {
@@ -21,6 +21,35 @@ function BetaTesterSignup() {
       [name]: value
     }));
     setError('');
+  };
+
+  const handleWhatsAppContact = () => {
+    const message = `Habari! 👋
+
+Asante sana kwa kujiunga na programu ya majaribio ya Mboka Online Shopping. Msaada wako ni muhimu sana ili tuboreshe app kabla ya kuiachia kwa umma.
+
+Unaweza kupakua au kusasisha toleo la majaribio hapa:
+👉 https://play.google.com/store/apps/details?id=com.lidoxcoltd.mbokashopping
+
+Tafadhali jaribu yafuatayo:
+
+Kufungua akaunti na kuingia
+
+Kuangalia bidhaa na categories
+
+Kuongeza bidhaa nyingi
+
+Kupakia picha nyingi kwa bidhaa
+
+Kuweka order
+
+Ukiona changamoto yoyote au una wazo la kuboresha, tafadhali nitumie.
+Asante kwa ushirikiano—tujenge app bora ya kununua mtandaoni Tanzania! 🇹🇿🛒`;
+
+    const phoneNumber = '+255655900595'; // Replace with your WhatsApp number
+    const encodedMessage = encodeURIComponent(message);
+    const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
+    window.open(whatsappUrl, '_blank');
   };
 
   const handleSubmit = async (e) => {
@@ -81,6 +110,29 @@ function BetaTesterSignup() {
               <span>Pata huduma za upatikanaji wa mapema za kipekee</span>
             </div>
           </div>
+          <button
+            onClick={handleWhatsAppContact}
+            className="whatsapp-btn"
+            style={{
+              backgroundColor: '#25D366',
+              color: '#fff',
+              border: 'none',
+              padding: '12px 24px',
+              borderRadius: '8px',
+              fontSize: '1rem',
+              fontWeight: '600',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              marginTop: '1.5rem',
+              transition: 'all 0.3s ease',
+              boxShadow: '0 4px 12px rgba(37, 211, 102, 0.3)'
+            }}
+          >
+            <FiMessageSquare />
+            Wasiliana Nasi kwenye WhatsApp
+          </button>
         </div>
       </div>
     );

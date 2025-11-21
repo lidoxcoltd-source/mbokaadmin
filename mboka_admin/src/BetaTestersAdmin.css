@@ -256,6 +256,18 @@
   cursor: not-allowed;
 }
 
+.status-btn.whatsapp {
+  background: #25D366;
+  color: white;
+  margin-left: 8px;
+}
+
+.status-btn.whatsapp:hover:not(:disabled) {
+  background: #128C7E;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(37, 211, 102, 0.3);
+}
+
 .completed-text {
   color: var(--color-success);
   font-size: 0.8rem;
@@ -377,4 +389,96 @@
   .meta-item {
     font-size: 0.8rem;
   }
+}
+
+/* Message Editor */
+.message-editor-section {
+  margin-bottom: 30px;
+}
+
+.message-editor-card {
+  background: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+}
+
+.message-editor-card h3 {
+  margin: 0 0 8px 0;
+  color: var(--text-color);
+  font-size: 1.4rem;
+}
+
+.message-editor-card p {
+  margin: 0 0 16px 0;
+  color: var(--muted-text-color);
+  font-size: 0.9rem;
+}
+
+.message-editor-card code {
+  background: rgba(0,0,0,0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: monospace;
+  color: var(--color-primary);
+}
+
+.message-textarea {
+  width: 100%;
+  min-height: 300px;
+  padding: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-family: inherit;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  resize: vertical;
+  margin-bottom: 16px;
+}
+
+.message-textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px rgba(var(--color-primary-rgb), 0.1);
+}
+
+.message-editor-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+.message-editor-actions .btn-primary {
+  background: var(--color-success);
+  color: white;
+  border: 1px solid var(--color-success);
+  border-radius: var(--radius-md);
+  padding: 10px 20px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.message-editor-actions .btn-primary:hover {
+  background: var(--color-success);
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.message-editor-actions .btn-secondary {
+  background: transparent;
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 10px 20px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.message-editor-actions .btn-secondary:hover {
+  background: var(--border-color);
 }

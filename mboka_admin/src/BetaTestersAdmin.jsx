@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { db } from './firebaseConfig';
 import { collection, getDocs, orderBy, query, doc, updateDoc } from 'firebase/firestore';
-import { FiMail, FiUser, FiPhone, FiCalendar, FiCheckCircle, FiXCircle, FiLoader, FiDownload } from 'react-icons/fi';
+import { FiMail, FiUser, FiPhone, FiCalendar, FiCheckCircle, FiXCircle, FiLoader, FiDownload, FiMessageSquare } from 'react-icons/fi';
 import './BetaTestersAdmin.css';
 
 function BetaTestersAdmin() {
@@ -9,6 +9,30 @@ function BetaTestersAdmin() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all'); // all, pending, invited, completed
   const [updating, setUpdating] = useState(null);
+  const [showMessageEditor, setShowMessageEditor] = useState(false);
+  const [customMessage, setCustomMessage] = useState(() => {
+    return localStorage.getItem('whatsappMessage') || `Habari {name}! 👋
+
+Asante sana kwa kujiunga na programu ya majaribio ya Mboka Online Shopping. Msaada wako ni muhimu sana ili tuboreshe app kabla ya kuiachia kwa umma.
+
+Unaweza kupakua au kusasisha toleo la majaribio hapa:
+👉 https://play.google.com/store/apps/details?id=com.lidoxcoltd.mbokashopping
+
+Tafadhali jaribu yafuatayo:
+
+Kufungua akaunti na kuingia
+
+Kuangalia bidhaa na categories
+
+Kuongeza bidhaa nyingi
+
+Kupakia picha nyingi kwa bidhaa
+
+Kuweka order
+
+Ukiona changamoto yoyote au una wazo la kuboresha, tafadhali nitumie.
+Asante kwa ushirikiano—tujenge app bora ya kununua mtandaoni Tanzania! 🇹🇿🛒`;
+  });
 
   useEffect(() => {
     loadBetaTesters();
@@ -75,6 +99,51 @@ function BetaTestersAdmin() {
     URL.revokeObjectURL(url);
   };
 
+  const contactViaWhatsApp = (tester) => {
+    const message = customMessage.replace('{name}', tester.name);
+
+    // Clean phone number (remove spaces, dashes, etc.)
+    const cleanPhone = tester.phone.replace(/[\s\-\(\)]/g, '');
+    // Add + if not present
+    const phoneNumber = cleanPhone.startsWith('+') ? cleanPhone : `+${cleanPhone}`;
+
+    const encodedMessage = encodeURIComponent(message);
+    const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`;
+    window.open(whatsappUrl, '_blank');
+  };
+
+  const saveCustomMessage = () => {
+    localStorage.setItem('whatsappMessage', customMessage);
+    setShowMessageEditor(false);
+    alert('Message saved successfully!');
+  };
+
+  const resetMessage = () => {
+    const defaultMessage = `Habari {name}! 👋
+
+Asante sana kwa kujiunga na programu ya majaribio ya Mboka Online Shopping. Msaada wako ni muhimu sana ili tuboreshe app kabla ya kuiachia kwa umma.
+
+Unaweza kupakua au kusasisha toleo la majaribio hapa:
+👉 https://play.google.com/store/apps/details?id=com.lidoxcoltd.mbokashopping
+
+Tafadhali jaribu yafuatayo:
+
+Kufungua akaunti na kuingia
+
+Kuangalia bidhaa na categories
+
+Kuongeza bidhaa nyingi
+
+Kupakia picha nyingi kwa bidhaa
+
+Kuweka order
+
+Ukiona changamoto yoyote au una wazo la kuboresha, tafadhali nitumie.
+Asante kwa ushirikiano—tujenge app bora ya kununua mtandaoni Tanzania! 🇹🇿🛒`;
+    setCustomMessage(defaultMessage);
+    localStorage.setItem('whatsappMessage', defaultMessage);
+  };
+
   const getFilteredTesters = () => {
     if (filter === 'all') return testers;
     return testers.filter(tester => tester.status === filter);
@@ -119,6 +188,13 @@ function BetaTestersAdmin() {
         <div className="header-actions">
           <button
             className="btn-secondary"
+            onClick={() => setShowMessageEditor(!showMessageEditor)}
+          >
+            <FiMessageSquare />
+            {showMessageEditor ? 'Hide' : 'Customize'} Message
+          </button>
+          <button
+            className="btn-secondary"
             onClick={exportEmails}
             disabled={filteredTesters.length === 0}
           >
@@ -127,6 +203,42 @@ function BetaTestersAdmin() {
           </button>
         </div>
       </header>
+
+      {showMessageEditor && (
+        <div className="message-editor-section">
+          <div className="message-editor-card">
+            <h3>Customize WhatsApp Message</h3>
+            <p>Use <code>{'{name}'}</code> to insert the tester's name automatically.</p>
+            <textarea
+              value={customMessage}
+              onChange={(e) => setCustomMessage(e.target.value)}
+              placeholder="Enter your custom WhatsApp message..."
+              rows={12}
+              className="message-textarea"
+            />
+            <div className="message-editor-actions">
+              <button
+                className="btn-primary"
+                onClick={saveCustomMessage}
+              >
+                Save Message
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={resetMessage}
+              >
+                Reset to Default
+              </button>
+              <button
+                className="btn-secondary"
+                onClick={() => setShowMessageEditor(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="stats-overview">
         <div className="stat-card">
@@ -244,6 +356,15 @@ function BetaTestersAdmin() {
                   {tester.status === 'completed' && (
                     <span className="completed-text">Testing Completed</span>
                   )}
+
+                  <button
+                    className="status-btn whatsapp"
+                    onClick={() => contactViaWhatsApp(tester)}
+                    title="Contact via WhatsApp"
+                  >
+                    <FiMessageSquare />
+                    WhatsApp
+                  </button>
                 </div>
               </div>
             </div>
