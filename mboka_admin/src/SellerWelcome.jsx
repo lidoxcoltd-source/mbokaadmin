@@ -10,9 +10,10 @@ function SellerWelcome() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Check if user already has a stored phone number
+    // Check if seller is already logged in
     const storedPhone = localStorage.getItem('sellerPhone');
-    if (storedPhone) {
+    const storedPassword = localStorage.getItem('sellerPassword');
+    if (storedPhone && storedPassword) {
       navigate('/seller-dashboard');
     }
   }, [navigate]);
@@ -53,7 +54,7 @@ function SellerWelcome() {
   ];
 
   return (
-    <div className="seller-welcome-page">
+    <div className="seller-welcome-page seller-theme">
       <div className="welcome-hero">
         <div className="hero-content">
           <div className="hero-logo">

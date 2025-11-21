@@ -60,6 +60,14 @@
   }
 }
 
+/* Seller Theme - Deep Orange and Orange */
+.seller-theme {
+  --color-primary: #FF5722;
+  --color-primary-accent: #FF9800;
+  --color-primary-rgb: 255, 87, 34;
+  --color-primary-accent-rgb: 255, 152, 0;
+}
+
 html, body, #root {
   background: var(--bg-color);
   color: var(--text-color);

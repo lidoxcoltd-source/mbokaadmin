@@ -9,6 +9,7 @@ const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: <FiGrid />, permission: null }, // Everyone can see dashboard
   { to: '/products', label: 'Products', icon: <FiPackage />, permission: 'canManageProducts' },
   { to: '/seller-submissions', label: 'Seller Submissions', icon: <FiShoppingBag />, permission: 'canManageProducts' },
+  { to: '/seller-accounts', label: 'Seller Accounts', icon: <FiUsers />, permission: 'canManageProducts' },
   { to: '/categories', label: 'Categories', icon: <FiGrid />, permission: 'canManageCategories' },
   { to: '/sections', label: ' Sections', icon: <FiLayout />, permission: 'canManageSections' },
   { to: '/coupons', label: 'Coupons', icon: <FiGrid />, permission: 'canManageCoupons' },
@@ -20,14 +21,14 @@ const NAV_ITEMS = [
   { to: '/rewards', label: 'Rewards', icon: <FiStar />, permission: 'canManageRewards' },
   { to: '/reports', label: 'Reports', icon: <FiBarChart2 />, permission: 'canViewReports' },
   { to: '/announcements', label: 'Announcements', icon: <FiSpeaker />, permission: 'canManageAnnouncements' },
-  { to: '/url-manager', label: 'URL Manager', icon: <FiLink />, permission: 'canManagePermissions' },
   { to: '/settings/app-block', label: 'App Block', icon: <FiLock />, permission: 'canBlockApp' },
   { to: '/settings/admin-permissions', label: 'Admin Permissions', icon: <FiShield />, permission: 'canManagePermissions' },
   { to: '/settings/dropdown-titles', label: 'Dropdown Titles', icon: <FiSettings />, permission: 'canManageDropdownTitles' },
   { to: '/settings/privacy-policy', label: 'Privacy Policy', icon: <FiFileText />, permission: 'canManagePermissions' },
   { to: '/settings/terms-of-service', label: 'Terms of Service', icon: <FiFile />, permission: 'canManagePermissions' },
   { to: '/settings/contact-info', label: 'Contact Info', icon: <FiPhone />, permission: 'canManagePermissions' },
-  { to: '/settings/beta-testers', label: 'Beta Testers', icon: <FiUserCheck />, permission: 'canManagePermissions' }
+  { to: '/settings/beta-testers', label: 'Beta Testers', icon: <FiUserCheck />, permission: 'canManagePermissions' },
+  { to: '/settings/url-manager', label: 'URL Manager', icon: <FiLink />, permission: 'canManagePermissions' }
 ];
 
 function Sidebar({ collapsed, onToggle, onLogout }) {

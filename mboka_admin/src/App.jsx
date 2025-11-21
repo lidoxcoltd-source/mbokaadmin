@@ -36,6 +36,7 @@ import ManageSellerSubmissions from './ManageSellerSubmissions.jsx';
 import SellerDashboard from './SellerDashboard.jsx';
 import SellerWelcome from './SellerWelcome.jsx';
 import UrlManager from './UrlManager.jsx';
+import ManageSellerAccounts from './ManageSellerAccounts.jsx';
 
 function App() {
   return (
@@ -53,6 +54,7 @@ function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/products" element={<ManageProducts />} />
         <Route path="/seller-submissions" element={<ManageSellerSubmissions />} />
+        <Route path="/seller-accounts" element={<ManageSellerAccounts />} />
         <Route path="/products/new" element={<ProductForm />} />
         <Route path="/products/edit/:productId" element={<ProductForm />} />
         <Route path="/orders" element={<ManageOrders />} />
@@ -76,7 +78,7 @@ function App() {
         <Route path="/settings/terms-of-service" element={<TermsOfServiceEditor />} />
         <Route path="/settings/contact-info" element={<ContactInfoEditor />} />
         <Route path="/settings/beta-testers" element={<BetaTestersAdmin />} />
-        <Route path="/url-manager" element={<UrlManager />} />
+        <Route path="/settings/url-manager" element={<UrlManager />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

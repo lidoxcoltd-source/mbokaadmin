@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { db } from './firebaseConfig';
-import { collection, query, where, orderBy, getDocs, doc, updateDoc, deleteDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, orderBy, getDocs, doc, updateDoc, deleteDoc, serverTimestamp, getDoc } from 'firebase/firestore';
 import { FiPackage, FiSearch, FiEdit, FiTrash2, FiCheckCircle, FiXCircle, FiClock, FiDollarSign, FiMapPin, FiPhone, FiPlus, FiExternalLink, FiUser } from 'react-icons/fi';
 import './SellerDashboard.css';
 
@@ -10,11 +10,13 @@ function SellerDashboard() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sellerPhone, setSellerPhone] = useState('');
+  const [sellerPassword, setSellerPassword] = useState('');
   const [showPhonePrompt, setShowPhonePrompt] = useState(true);
+  const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [shopName, setShopName] = useState('');
 
   useEffect(() => {
-    // Check if seller phone is stored in localStorage
+    // Check if seller is logged in via localStorage
     const storedPhone = localStorage.getItem('sellerPhone');
     const storedShopName = localStorage.getItem('sellerShopName');
 
@@ -54,12 +56,43 @@ function SellerDashboard() {
     }
   };
 
-  const handlePhoneSubmit = (e) => {
+  const handlePhoneSubmit = async (e) => {
     e.preventDefault();
-    if (sellerPhone.trim()) {
-      localStorage.setItem('sellerPhone', sellerPhone.trim());
-      setShowPhonePrompt(false);
-      fetchSubmissions(sellerPhone.trim());
+    if (sellerPhone.trim() && sellerPassword.trim()) {
+      try {
+        // Check if account exists in Firebase
+        const accountRef = doc(db, 'seller_accounts', sellerPhone.trim());
+        const accountSnap = await getDoc(accountRef);
+        
+        if (accountSnap.exists()) {
+          const accountData = accountSnap.data();
+          // Check password
+          if (accountData.password === sellerPassword.trim()) {
+            // Update last login
+            await updateDoc(accountRef, {
+              lastLogin: new Date()
+            });
+            
+            localStorage.setItem('sellerPhone', sellerPhone.trim());
+            localStorage.setItem('sellerPassword', sellerPassword.trim());
+            if (accountData.shopName) {
+              localStorage.setItem('sellerShopName', accountData.shopName);
+              setShopName(accountData.shopName);
+            }
+            setShowPhonePrompt(false);
+            fetchSubmissions(sellerPhone.trim());
+          } else {
+            alert('Nenosiri sio sahihi. Tafadhali jaribu tena.');
+          }
+        } else {
+          alert('Akaunti haipo. Tafadhali wasiliana na timu ya support.');
+        }
+      } catch (error) {
+        console.error('Error authenticating:', error);
+        alert('Imeshindikana kuingia. Tafadhali jaribu tena.');
+      }
+    } else {
+      alert('Tafadhali ingiza namba ya simu na nenosiri.');
     }
   };
 
@@ -109,13 +142,13 @@ function SellerDashboard() {
 
   if (showPhonePrompt) {
     return (
-      <div className="seller-dashboard-page">
+      <div className="seller-dashboard-page seller-theme">
         <div className="phone-prompt">
           <div className="prompt-header">
             <FiPhone />
-            <h2>Ingiza Namba Yako ya Simu</h2>
+            <h2>Ingia kwenye Akaunti Yako</h2>
           </div>
-          <p>Tafadhali ingiza namba ya simu uliyoitumia kuwasilisha bidhaa zako ili uone wasilisho lako.</p>
+          <p>Ingiza namba ya simu na nenosiri ili ufikie dashboard yako.</p>
           <form onSubmit={handlePhoneSubmit}>
             <input
               type="tel"
@@ -124,11 +157,25 @@ function SellerDashboard() {
               placeholder="0755 123 456"
               required
             />
+            <input
+              type="password"
+              value={sellerPassword}
+              onChange={(e) => setSellerPassword(e.target.value)}
+              placeholder="Nenosiri"
+              required
+            />
             <button type="submit" className="btn-primary">
-              Angalia Wasilisho Langu
+              Ingia
             </button>
           </form>
           <div className="prompt-footer">
+            <button 
+              type="button" 
+              className="link forgot-password"
+              onClick={() => setShowPasswordReset(true)}
+            >
+              Umesahau Nenosiri?
+            </button>
             <a href="/seller-submit" className="link">
               <FiPlus /> Wasilisha Bidhaa Mpya
             </a>
@@ -138,8 +185,34 @@ function SellerDashboard() {
     );
   }
 
+  if (showPasswordReset) {
+    return (
+      <div className="seller-dashboard-page seller-theme">
+        <div className="phone-prompt">
+          <div className="prompt-header">
+            <FiPhone />
+            <h2>Kupata Nenosiri Upya</h2>
+          </div>
+          <p>Ku reset nenosiri, tafadhali wasiliana nasi kupitia:</p>
+          <div className="contact-info">
+            <p><strong>Simu:</strong> +255 755 123 456</p>
+            <p><strong>Email:</strong> support@mboka.co.tz</p>
+            <p><strong>WhatsApp:</strong> +255 755 123 456</p>
+          </div>
+          <button 
+            type="button" 
+            className="btn-primary"
+            onClick={() => setShowPasswordReset(false)}
+          >
+            Rudi Nyuma
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="seller-dashboard-page">
+    <div className="seller-dashboard-page seller-theme">
       <header className="page-header">
         <div>
           <h1><FiPackage /> Dashboard ya Mfanyabiashara</h1>

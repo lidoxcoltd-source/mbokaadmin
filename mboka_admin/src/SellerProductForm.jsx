@@ -173,7 +173,7 @@ function SellerProductForm() {
   }
 
   return (
-    <div className="seller-form-container">
+    <div className="seller-form-container seller-theme">
       <div className="form-header">
         <div className="header-icon">
           <FiPackage />
