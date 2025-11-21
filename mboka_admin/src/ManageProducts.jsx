@@ -34,7 +34,9 @@ function ManageProducts() {
   const [statusFilter, setStatusFilter] = useState('all'); // all, active, inactive
   const [categoryFilter, setCategoryFilter] = useState('all'); // all, or specific category
   const [stockFilter, setStockFilter] = useState('all'); // all, in-stock, out-of-stock
+  const [shopFilter, setShopFilter] = useState('all'); // all, or specific shop
   const [categories, setCategories] = useState([]);
+  const [shops, setShops] = useState([]);
   const [showBulkImport, setShowBulkImport] = useState(false);
 
   const navigate = useNavigate();
@@ -52,7 +54,7 @@ function ManageProducts() {
     let q;
 
     // If we have search AND other filters, we need to fetch all and filter client-side
-    const hasOtherFilters = statusFilter !== 'all' || categoryFilter !== 'all' || stockFilter !== 'all';
+    const hasOtherFilters = statusFilter !== 'all' || categoryFilter !== 'all' || stockFilter !== 'all' || shopFilter !== 'all';
 
     if (search && !hasOtherFilters) {
       // Server-side search only when no other filters
@@ -108,6 +110,14 @@ function ManageProducts() {
         });
       }
 
+      // Apply shop filter client-side
+      if (shopFilter !== 'all') {
+        productsData = productsData.filter(doc => {
+          const data = doc.data();
+          return data.shopName === shopFilter;
+        });
+      }
+
       if (productsData.length === 0) {
         setHasMore(false);
       } else {
@@ -135,7 +145,7 @@ function ManageProducts() {
     setLastDoc(null);
     setHasMore(true);
     fetchProducts(debouncedSearchTerm.toLowerCase(), null);
-  }, [statusFilter, categoryFilter, stockFilter]);
+  }, [statusFilter, categoryFilter, stockFilter, shopFilter]);
 
   const fetchCategories = async () => {
     try {
@@ -151,9 +161,28 @@ function ManageProducts() {
     }
   };
 
+  const fetchShops = async () => {
+    try {
+      // Get unique shops from products collection
+      const q = query(collection(db, 'products'));
+      const snapshot = await getDocs(q);
+      const shopSet = new Set();
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        if (data.shopName) {
+          shopSet.add(data.shopName);
+        }
+      });
+      setShops(Array.from(shopSet).sort());
+    } catch (error) {
+      console.error('Error fetching shops:', error);
+    }
+  };
+
   useEffect(() => {
     fetchCategories();
-  }, []);
+    fetchShops();
+  }, [products]); // Re-fetch shops when products change
 
   const lastProductElementRef = useCallback(node => {
     if (isLoading) return;
@@ -279,6 +308,21 @@ function ManageProducts() {
                 <option value="out-of-stock">Out of Stock</option>
               </select>
             </div>
+            <div className="filter-group">
+              <label>Shop:</label>
+              <select
+                value={shopFilter}
+                onChange={(e) => setShopFilter(e.target.value)}
+                className="filter-select"
+              >
+                <option value="all">All Shops</option>
+                {shops.map(shop => (
+                  <option key={shop} value={shop}>
+                    {shop}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="search-bar">
             <FiSearch className="search-icon" />
@@ -306,6 +350,7 @@ function ManageProducts() {
                 <th className="col-image">Image</th>
                 <th>Name</th>
                 <th>Category</th>
+                <th>Shop</th>
                 <th>Price</th>
                 <th>Stock</th>
                 <th>Status</th>
@@ -330,6 +375,7 @@ function ManageProducts() {
                     </td>
                     <td className="bold">{product.name || '—'}</td>
                     <td>{product.category || '—'}</td>
+                    <td>{product.shopName || 'Admin'}</td>
                     <td>{typeof product.price === 'number' ? priceFmt.format(product.price) : '—'}</td>
                     <td>{product.stock ?? '—'}</td>
                     <td>

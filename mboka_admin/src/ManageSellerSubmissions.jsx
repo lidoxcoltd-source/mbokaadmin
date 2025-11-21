@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, startAfter, limit, getDocs, doc, deleteDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, orderBy, startAfter, limit, getDocs, doc, deleteDoc, updateDoc, serverTimestamp, addDoc, getDoc } from 'firebase/firestore';
 import { FiSearch, FiEdit, FiTrash2, FiPackage, FiLoader, FiExternalLink, FiCheckCircle, FiXCircle, FiClock, FiDollarSign, FiMapPin, FiPhone } from 'react-icons/fi';
 import './ManageSellerSubmissions.css';
 
@@ -102,19 +102,62 @@ function ManageSellerSubmissions() {
   const handleStatusUpdate = async (id, newStatus) => {
     setUpdatingStatusId(id);
     try {
-      await updateDoc(doc(db, 'seller_submissions', id), {
+      const submissionRef = doc(db, 'seller_submissions', id);
+      const submissionSnap = await getDoc(submissionRef);
+      
+      if (!submissionSnap.exists()) {
+        throw new Error('Submission not found');
+      }
+      
+      const submissionData = submissionSnap.data();
+      
+      // Update submission status
+      await updateDoc(submissionRef, {
         status: newStatus,
         updatedAt: serverTimestamp(),
         reviewedAt: serverTimestamp(),
-        reviewedBy: 'admin' // You might want to get the actual admin user
+        reviewedBy: 'admin'
       });
+
+      // If approved, add to products collection
+      if (newStatus === 'approved') {
+        // Get shop name from localStorage or Firebase
+        const shopName = localStorage.getItem('sellerShopName') || submissionData.shopName || 'Unknown Shop';
+        
+        const productData = {
+          name: submissionData.name || 'Unnamed Product',
+          name_lowercase: (submissionData.name || 'Unnamed Product').toLowerCase(),
+          description: submissionData.description || '',
+          htmlDescription: submissionData.description || '',
+          price: parseFloat(submissionData.price) || 0,
+          stock: parseInt(submissionData.quantity) || 0,
+          discount: 0,
+          transportFee: 0,
+          category: submissionData.category || 'General',
+          imageUrls: submissionData.images || [],
+          images: submissionData.images || [],
+          variants: [],
+          createdAt: serverTimestamp(),
+          timestamp: serverTimestamp(),
+          userId: submissionData.phone || null, // Use phone as user ID
+          globe: true,
+          sold: 0,
+          rating: 4.5,
+          isActive: true,
+          shopName: shopName,
+          sellerPhone: submissionData.phone,
+          submissionId: id // Reference to original submission
+        };
+        
+        await addDoc(collection(db, 'products'), productData);
+      }
 
       setSubmissions(prev => prev.map(sub =>
         sub.id === id ? { ...sub, status: newStatus } : sub
       ));
     } catch (error) {
       console.error('Error updating status:', error);
-      alert('Error updating status');
+      alert('Error updating status: ' + error.message);
     } finally {
       setUpdatingStatusId(null);
     }

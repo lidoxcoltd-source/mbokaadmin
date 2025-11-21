@@ -37,6 +37,8 @@ import SellerDashboard from './SellerDashboard.jsx';
 import SellerWelcome from './SellerWelcome.jsx';
 import UrlManager from './UrlManager.jsx';
 import ManageSellerAccounts from './ManageSellerAccounts.jsx';
+import SellerAccountCreation from './SellerAccountCreation.jsx';
+import SellerLogin from './SellerLogin.jsx';
 
 function App() {
   return (
@@ -47,6 +49,8 @@ function App() {
       <Route path="/beta-signup" element={<BetaTesterSignup />} />
       <Route path="/mobile-home" element={<MobileAppPreview />} />
       <Route path="/seller" element={<SellerWelcome />} />
+      <Route path="/seller-create-account" element={<SellerAccountCreation />} />
+      <Route path="/seller-login" element={<SellerLogin />} />
       <Route path="/seller-submit" element={<SellerProductForm />} />
       <Route path="/seller-dashboard" element={<SellerDashboard />} />
       <Route element={<PrivateRoute><Layout /></PrivateRoute>}>

@@ -29,9 +29,9 @@ function SellerWelcome() {
     // Store shop name for later use
     localStorage.setItem('sellerShopName', shopName.trim());
 
-    // Navigate to product submission
+    // Navigate to account creation
     setTimeout(() => {
-      navigate('/seller-submit');
+      navigate('/seller-create-account');
     }, 1000);
   };
 

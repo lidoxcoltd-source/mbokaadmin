@@ -1,10 +1,21 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { db } from './firebaseConfig';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink } from 'react-icons/fi';
 import './SellerProductForm.css';
 
 function SellerProductForm() {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    // Check if seller is logged in
+    const storedPhone = localStorage.getItem('sellerPhone');
+    const storedPassword = localStorage.getItem('sellerPassword');
+    if (!storedPhone || !storedPassword) {
+      navigate('/seller-login');
+    }
+  }, [navigate]);
   const [formData, setFormData] = useState({
     sellerName: '',
     productName: '',
