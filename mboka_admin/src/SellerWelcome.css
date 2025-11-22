@@ -96,11 +96,12 @@
 }
 
 .hero-shapes {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin-bottom: 2rem; /* Add bottom space */
 }
 
 .shape {
@@ -228,7 +229,7 @@
 .hero-title-main {
   display: block;
   font-size: 4.5rem;
-  font-weight: 900;
+  font-weight: 800;
   margin-bottom: 0rem;
   color: #ffffff;
   letter-spacing: -0.02em;
@@ -241,7 +242,7 @@
   font-size: 6rem;
   font-weight: 700;
   opacity: 1;
-  color: #ffffff;
+  color: #181818;
   letter-spacing: -0.01em;
 }
 
@@ -258,11 +259,11 @@
 
 .hero-subtitle {
   font-size: 1.25rem;
-  margin: 0 0 3rem 0;
+  margin: 0 0 1rem 0;
   opacity: 1;
-  line-height: 1.7;
+  line-height: 1.2;
   max-width: 600px;
-  margin: 0 auto 3rem;
+  margin: 0 auto 0rem;
   color: #ffffff;
   font-weight: 400;
 }
@@ -277,10 +278,10 @@
 
 .stat {
   text-align: center;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.637);
   backdrop-filter: blur(20px);
   border-radius: var(--border-radius);
-  padding: 1.5rem 2rem;
+  padding: 1.3rem 1.7em;
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
   animation: statSlideIn 1s ease-out forwards;
@@ -1208,7 +1209,17 @@
   }
 
   .card-header h2 {
-    font-size: 1.5rem;
+    font-size: 1.8rem;
+  }
+
+  .card-header p {
+    font-size: 1rem;
+  }
+
+  .card-icon {
+    width: 80px;
+    height: 80px;
+    font-size: 2rem;
   }
 
   .benefits-grid {
@@ -1277,11 +1288,11 @@
   }
 
   .hero-title-main {
-    font-size: 1.8rem;
+    font-size: 3rem;
   }
 
   .hero-title-sub {
-    font-size: 1.3rem;
+    font-size: 2rem;
   }
 
   .hero-stats {
@@ -1302,7 +1313,17 @@
   }
 
   .card-header h2 {
-    font-size: 1.3rem;
+    font-size: 1.6rem;
+  }
+
+  .card-header p {
+    font-size: 0.95rem;
+  }
+
+  .card-icon {
+    width: 75px;
+    height: 75px;
+    font-size: 1.8rem;
   }
 
   .form-group input {
