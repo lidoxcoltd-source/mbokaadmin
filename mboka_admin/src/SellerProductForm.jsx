@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
-import { collection, addDoc, serverTimestamp, doc, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, getDoc, updateDoc, query, where, getDocs } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink } from 'react-icons/fi';
 import './SellerProductForm.css';
