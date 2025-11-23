@@ -6,6 +6,8 @@ import 'react-toastify/dist/ReactToastify.css';
 import { FiSave, FiLoader } from 'react-icons/fi';
 import { useAuthContext } from './auth/AuthContext';
 import './AppBlockSettings.css';
+import { getFirestore } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 
 const SETTINGS_COLL = 'settings';
 const APP_BLOCK_DOC = 'app_block';
@@ -20,8 +22,14 @@ function AppBlockSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  // Payment enable/disable state
+  const [paymentEnabled, setPaymentEnabledState] = useState(null);
+  const [paymentLoading, setPaymentLoading] = useState(true);
+  const [paymentSaving, setPaymentSaving] = useState(false);
+
   useEffect(() => {
     fetchSettings();
+    fetchPaymentEnabled();
   }, []);
 
   const fetchSettings = async () => {
@@ -105,6 +113,38 @@ function AppBlockSettings() {
     }));
   };
 
+  // Payment enable/disable logic
+  const fetchPaymentEnabled = async () => {
+    setPaymentLoading(true);
+    try {
+      const ref = doc(getFirestore(), 'settings', 'contact_info');
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        setPaymentEnabledState(!!snap.data().paymentEnabled);
+      } else {
+        setPaymentEnabledState(false);
+      }
+    } catch (e) {
+      setPaymentEnabledState(false);
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
+  const handleSetPaymentEnabled = async (enabled) => {
+    setPaymentSaving(true);
+    try {
+      const ref = doc(getFirestore(), 'settings', 'contact_info');
+      await setDoc(ref, { paymentEnabled: enabled }, { merge: true });
+      setPaymentEnabledState(enabled);
+      toast.success(`Payment ${enabled ? 'enabled' : 'disabled'} successfully!`);
+    } catch (e) {
+      toast.error('Failed to update payment status.');
+    } finally {
+      setPaymentSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="app-block-settings">
@@ -120,13 +160,16 @@ function AppBlockSettings() {
     <div className="app-block-settings">
       <header className="page-header">
         <div className="header-content">
-          <h1>App Block Settings</h1>
-          <p>Control access to the entire Flutter app with custom messages</p>
+          <h1>App Settings</h1>
+          <p>Manage global app access and payment features for your users.</p>
         </div>
       </header>
 
-      <div className="settings-content">
-        <div className="settings-card">
+      <div className="settings-content pro-layout">
+        {/* App Block Section */}
+        <section className="settings-card block-section">
+          <h2 className="section-title">App Block</h2>
+          <p className="section-desc">Control access to the entire Flutter app with a custom message and optional redirect URL.</p>
           <div className="form-section">
             <div className="form-group">
               <label className="form-label">
@@ -182,7 +225,7 @@ function AppBlockSettings() {
                 ) : (
                   <>
                     <FiSave />
-                    Save Settings
+                    Save Block Settings
                   </>
                 )}
               </button>
@@ -207,7 +250,43 @@ function AppBlockSettings() {
               </div>
             </div>
           )}
-        </div>
+        </section>
+
+        {/* Payment Section */}
+        <section className="settings-card payment-section">
+          <h2 className="section-title">Payment Settings</h2>
+          <p className="section-desc">Enable or disable payment functionality for the app.</p>
+          {paymentLoading ? (
+            <div style={{ margin: '1rem 0' }}><FiLoader className="loading-spinner" /> Loading payment status...</div>
+          ) : (
+            <div style={{ margin: '1rem 0' }}>
+              <span style={{ fontWeight: 600, marginRight: 12 }}>
+                Payment is currently: {paymentEnabled ? <span style={{ color: '#4CAF50' }}>ENABLED</span> : <span style={{ color: '#F44336' }}>DISABLED</span>}
+              </span>
+              <button
+                style={{ marginRight: 8, padding: '0.5rem 1rem', background: '#4CAF50', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', opacity: paymentSaving ? 0.7 : 1 }}
+                onClick={() => handleSetPaymentEnabled(true)}
+                disabled={paymentSaving || paymentEnabled}
+              >
+                Enable Payment
+              </button>
+              <button
+                style={{ padding: '0.5rem 1rem', background: '#F44336', color: '#fff', border: 'none', borderRadius: 4, cursor: 'pointer', opacity: paymentSaving ? 0.7 : 1 }}
+                onClick={() => handleSetPaymentEnabled(false)}
+                disabled={paymentSaving || paymentEnabled === false}
+              >
+                Disable Payment
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* Update / Version Settings */}
+        <section className="settings-card update-section">
+          <h2 className="section-title">Update Settings</h2>
+          <p className="section-desc">Configure required web app versions and force updates for users.</p>
+          <UpdateSettingsCard />
+        </section>
       </div>
 
       <ToastContainer
@@ -226,3 +305,131 @@ function AppBlockSettings() {
 }
 
 export default AppBlockSettings;
+
+function UpdateSettingsCard() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [webMinVersion, setWebMinVersion] = useState('');
+  const [webLatestVersion, setWebLatestVersion] = useState('');
+  const [webForce, setWebForce] = useState(false);
+  const [webUrl, setWebUrl] = useState('');
+  const [webMessage, setWebMessage] = useState('');
+
+  useEffect(() => {
+    fetchUpdateSettings();
+  }, []);
+
+  const fetchUpdateSettings = async () => {
+    setLoading(true);
+    try {
+      const ref = doc(getFirestore(), 'settings', 'app_update');
+      const snap = await getDoc(ref);
+      if (snap.exists()) {
+        const data = snap.data();
+        // Support nested 'web' map or flat keys
+        if (data.web && typeof data.web === 'object') {
+          const w = data.web;
+          setWebMinVersion(w.minVersion ?? w.minimumVersion ?? '');
+          setWebLatestVersion(w.latestVersion ?? w.latest ?? '');
+          setWebForce(w.forceUpdate ?? w.force ?? false);
+          setWebUrl(w.url ?? w.updateUrl ?? '');
+          setWebMessage(w.message ?? '');
+        } else {
+          setWebMinVersion(data.web_minVersion ?? '');
+          setWebLatestVersion(data.web_latestVersion ?? '');
+          setWebForce(data.web_force ?? false);
+          setWebUrl(data.web_url ?? '');
+          setWebMessage(data.web_message ?? '');
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load update settings', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const validateUrl = (u) => {
+    if (!u) return true;
+    try {
+      new URL(u);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const handleSaveUpdate = async () => {
+    if (webForce && (!webMinVersion || webMinVersion.trim() === '')) {
+      toast.error('Minimum web version is required when forcing an update.');
+      return;
+    }
+    if (webUrl && !validateUrl(webUrl)) {
+      toast.error('Please enter a valid update URL.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const ref = doc(getFirestore(), 'settings', 'app_update');
+      const payload = {
+        web: {
+          minVersion: webMinVersion || '',
+          latestVersion: webLatestVersion || '',
+          forceUpdate: !!webForce,
+          url: webUrl || '',
+          message: webMessage || ''
+        },
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(ref, payload, { merge: true });
+      toast.success('Update settings saved');
+    } catch (e) {
+      console.error('Failed to save update settings', e);
+      toast.error('Failed to save update settings');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) return <div><FiLoader className="loading-spinner" /> Loading update settings...</div>;
+
+  return (
+    <div className="form-section">
+      <div className="form-group">
+        <label className="form-label">Minimum Web Version (force)</label>
+        <input type="text" className="form-input" value={webMinVersion} onChange={(e) => setWebMinVersion(e.target.value)} placeholder="e.g. 1.2.3" />
+        <p className="form-help">If this is set and forceUpdate is enabled, older versions will be blocked.</p>
+      </div>
+
+      <div className="form-group">
+        <label className="form-label">Latest Web Version</label>
+        <input type="text" className="form-input" value={webLatestVersion} onChange={(e) => setWebLatestVersion(e.target.value)} placeholder="e.g. 1.2.5" />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label">
+          <input type="checkbox" checked={webForce} onChange={(e) => setWebForce(e.target.checked)} className="hidden-checkbox" />
+          <span className="custom-checkbox"></span>
+          Force Update
+        </label>
+        <p className="form-help">When enabled, users below the Minimum Web Version will see the Update Required page.</p>
+      </div>
+
+      <div className="form-group">
+        <label className="form-label">Update URL</label>
+        <input type="url" className="form-input" value={webUrl} onChange={(e) => setWebUrl(e.target.value)} placeholder="https://example.com/update" />
+      </div>
+
+      <div className="form-group">
+        <label className="form-label">Update Message</label>
+        <textarea className="form-textarea" rows={3} value={webMessage} onChange={(e) => setWebMessage(e.target.value)} placeholder="Optional message to show on update page" />
+      </div>
+
+      <div className="form-actions">
+        <button onClick={handleSaveUpdate} disabled={saving} className="save-btn">
+          {saving ? (<><FiLoader className="loading-spinner" /> Saving...</>) : (<><FiSave /> Save Update Settings</>) }
+        </button>
+      </div>
+    </div>
+  );
+}

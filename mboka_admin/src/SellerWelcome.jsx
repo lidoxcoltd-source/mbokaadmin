@@ -3,10 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import { FiShoppingBag, FiPackage, FiTrendingUp, FiLock, FiArrowRight, FiCheckCircle, FiStar, FiUsers, FiAward, FiSmartphone } from 'react-icons/fi';
 import mbokaIcon from './assets/mbokaicon.png';
 import './SellerWelcome.css';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { db } from './firebaseConfig';
 
 function SellerWelcome() {
   const [shopName, setShopName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [hasAccount, setHasAccount] = useState(false);
+  const [phoneInput, setPhoneInput] = useState('');
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -17,6 +21,18 @@ function SellerWelcome() {
       navigate('/seller-dashboard');
     }
   }, [navigate]);
+
+  // Check if account exists in DB but not logged in
+  useEffect(() => {
+    const checkIfAccountExists = async () => {
+      if (!phoneInput) return;
+      const accountsRef = collection(db, 'seller_accounts');
+      const q = query(accountsRef, where('phone', '==', phoneInput.trim()));
+      const querySnapshot = await getDocs(q);
+      setHasAccount(!querySnapshot.empty && !localStorage.getItem('sellerPhone'));
+    };
+    checkIfAccountExists();
+  }, [phoneInput]);
 
   const handleGetStarted = () => {
     if (!shopName.trim()) {
@@ -105,7 +121,50 @@ function SellerWelcome() {
 
       {/* Main Content */}
       <div className="welcome-content">
-        {/* Shop Setup Card */}
+        {/* Login Card - always shown */}
+        <div className="shop-setup-card" style={{ marginBottom: 32 }}>
+          <div className="card-header">
+            <div className="card-icon">
+              <FiLock />
+            </div>
+            <h2>Ingia kwenye Akaunti Yako</h2>
+            <p>Umesajiliwa tayari? Ingia moja kwa moja kwenye akaunti yako ya muuzaji.</p>
+          </div>
+          <div className="shop-form">
+            <form action="/seller-login" method="get" style={{ width: '100%' }}>
+              <div className="form-group">
+                <label htmlFor="loginPhone">
+                  <FiSmartphone />
+                  Namba ya Simu
+                </label>
+                <input
+                  type="tel"
+                  id="loginPhone"
+                  name="phone"
+                  placeholder="Ingiza namba ya simu"
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="loginPassword">
+                  <FiLock />
+                  Nenosiri
+                </label>
+                <input
+                  type="password"
+                  id="loginPassword"
+                  name="password"
+                  placeholder="Ingiza nenosiri"
+                  required
+                />
+              </div>
+              <button type="submit" className="btn-primary" style={{ width: '100%' }}>
+                <FiLock /> Login to Your Seller Account
+              </button>
+            </form>
+          </div>
+        </div>
+        {/* Account Creation Card - always shown */}
         <div className="shop-setup-card">
           <div className="card-header">
             <div className="card-icon">
@@ -114,7 +173,6 @@ function SellerWelcome() {
             <h2>Anza kwa Kuingiza Taarifa za Duka Lako</h2>
             <p>Ingiza jina la duka lako ili tuweze kukutambulisha vizuri</p>
           </div>
-
           <div className="shop-form">
             <div className="form-group">
               <label htmlFor="shopName">

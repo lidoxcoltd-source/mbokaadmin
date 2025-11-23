@@ -204,14 +204,34 @@ function ProductForm() {
   };
 
   const handleSaveVariant = (newVariant) => {
-    if (editingVariantIndex !== null) {
-      const updatedVariants = [...variants];
-      updatedVariants[editingVariantIndex] = newVariant;
-      setVariants(updatedVariants);
-    } else {
-      setVariants([...variants, newVariant]);
-    }
-    closeVariantDialog();
+    const save = async () => {
+      if (editingVariantIndex !== null) {
+        const updatedVariants = [...variants];
+        updatedVariants[editingVariantIndex] = newVariant;
+        setVariants(updatedVariants);
+        if (isEditMode) {
+          try {
+            await updateDoc(doc(db, 'products', productId), { variants: updatedVariants, timestamp: serverTimestamp() });
+          } catch (err) {
+            console.error('Failed to update variants in Firestore:', err);
+            alert('Variant saved locally but failed to update on server.');
+          }
+        }
+      } else {
+        const updatedVariants = [...variants, newVariant];
+        setVariants(updatedVariants);
+        if (isEditMode) {
+          try {
+            await updateDoc(doc(db, 'products', productId), { variants: updatedVariants, timestamp: serverTimestamp() });
+          } catch (err) {
+            console.error('Failed to add variant to Firestore:', err);
+            alert('Variant added locally but failed to update on server.');
+          }
+        }
+      }
+      closeVariantDialog();
+    };
+    save();
   };
 
   const openVariantDialog = (variant = null, index = null) => {
@@ -228,7 +248,18 @@ function ProductForm() {
 
   const handleDeleteVariant = (index) => {
     if (window.confirm('Are you sure you want to delete this variant?')) {
-      setVariants(variants.filter((_, i) => i !== index));
+      const updated = variants.filter((_, i) => i !== index);
+      setVariants(updated);
+      if (isEditMode) {
+        (async () => {
+          try {
+            await updateDoc(doc(db, 'products', productId), { variants: updated, timestamp: serverTimestamp() });
+          } catch (err) {
+            console.error('Failed to remove variant from Firestore:', err);
+            alert('Variant removed locally but failed to update on server.');
+          }
+        })();
+      }
     }
   };
 
@@ -632,6 +663,13 @@ function ProductForm() {
                       <span className="variant-type">{typeKey}:</span>
                       <span className="variant-value">{variant[typeKey]}</span>
                       <span className="variant-stock">(Stock: {variant.stock})</span>
+                      {(() => {
+                        const raw = variant.price != null && variant.price !== '' ? Number(variant.price) : 0;
+                        if (!Number.isFinite(raw)) return null;
+                        const isInt = Math.floor(raw) === raw;
+                        const display = isInt ? String(raw) : raw.toFixed(2);
+                        return <span className="variant-price">• Price: {display}</span>;
+                      })()}
                     </div>
                     <div className="variant-actions">
                       <button type="button" className="edit-btn" onClick={() => openVariantDialog(variant, index)}>Edit</button>

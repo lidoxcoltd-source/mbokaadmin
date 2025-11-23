@@ -5,6 +5,7 @@ import { collection, addDoc, serverTimestamp, doc, getDoc, updateDoc, query, whe
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink } from 'react-icons/fi';
 import './SellerProductForm.css';
+import VariantDialog from './components/VariantDialog';
 
 function SellerProductForm() {
   const navigate = useNavigate();
@@ -63,6 +64,10 @@ function SellerProductForm() {
   });
 
   const [images, setImages] = useState([]);
+  const [variants, setVariants] = useState([]);
+  const [isVariantDialogOpen, setIsVariantDialogOpen] = useState(false);
+  const [editingVariant, setEditingVariant] = useState(null);
+  const [editingVariantIndex, setEditingVariantIndex] = useState(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
@@ -116,6 +121,8 @@ function SellerProductForm() {
             if (data.images && Array.isArray(data.images)) {
               setImages(data.images.map(url => ({ url, isExisting: true })));
             }
+            // Load variants if present
+            setVariants(Array.isArray(data.variants) ? data.variants : []);
           } else {
             setError('Wasilisho halipatikani.');
           }
@@ -151,6 +158,34 @@ function SellerProductForm() {
     }));
 
     setImages(prev => [...prev, ...newImages]);
+  };
+
+  const openVariantDialog = (variant = null, index = null) => {
+    setEditingVariant(variant);
+    setEditingVariantIndex(index);
+    setIsVariantDialogOpen(true);
+  };
+
+  const closeVariantDialog = () => {
+    setEditingVariant(null);
+    setEditingVariantIndex(null);
+    setIsVariantDialogOpen(false);
+  };
+
+  const handleSaveVariant = (newVariant) => {
+    if (editingVariantIndex !== null) {
+      const updated = [...variants];
+      updated[editingVariantIndex] = newVariant;
+      setVariants(updated);
+    } else {
+      setVariants(prev => [...prev, newVariant]);
+    }
+    closeVariantDialog();
+  };
+
+  const handleDeleteVariant = (index) => {
+    if (!window.confirm('Are you sure you want to delete this variant?')) return;
+    setVariants(prev => prev.filter((_, i) => i !== index));
   };
 
   const removeImage = (index) => {
@@ -244,6 +279,7 @@ function SellerProductForm() {
         await updateDoc(docRef, {
           ...formData,
           images: imageUrls,
+          variants,
           updatedAt: serverTimestamp(),
           price: parseFloat(formData.price),
           quantity: parseInt(formData.quantity)
@@ -253,6 +289,7 @@ function SellerProductForm() {
         await addDoc(collection(db, 'seller_submissions'), {
           ...formData,
           images: imageUrls,
+          variants,
           submittedAt: serverTimestamp(),
           status: 'pending_review',
           price: parseFloat(formData.price),
@@ -526,6 +563,35 @@ function SellerProductForm() {
           </div>
         </div>
 
+        <div className="form-section">
+          <h3><FiPackage /> Varianti</h3>
+          <div className="variants-header">
+            <button type="button" className="btn-add-variant" onClick={() => openVariantDialog()}>Ongeza Varianti</button>
+          </div>
+          <div className="variants-list">
+            {variants.length === 0 ? <p>Hakuna varianti zilizoongezwa.</p> : variants.map((variant, idx) => {
+              const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price');
+              const raw = variant.price != null && variant.price !== '' ? Number(variant.price) : 0;
+              const isInt = Number.isFinite(raw) && Math.floor(raw) === raw;
+              const display = isInt ? String(raw) : raw.toFixed(2);
+              return (
+                <div key={idx} className="variant-item">
+                  <div className="variant-details">
+                    <span className="variant-type">{typeKey}:</span>
+                    <span className="variant-value">{variant[typeKey]}</span>
+                    <span className="variant-stock">(Stock: {variant.stock})</span>
+                    <span className="variant-price">• Price: {display}</span>
+                  </div>
+                  <div className="variant-actions">
+                    <button type="button" className="edit-btn" onClick={() => openVariantDialog(variant, idx)}>Edit</button>
+                    <button type="button" className="delete-btn" onClick={() => handleDeleteVariant(idx)}>Delete</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="form-section terms-section">
           <h3>Masharti ya Ushirikiano</h3>
           <div className="terms-content">
@@ -579,6 +645,7 @@ function SellerProductForm() {
             </>
           )}
         </button>
+        <VariantDialog isOpen={isVariantDialogOpen} onClose={closeVariantDialog} onSave={handleSaveVariant} variant={editingVariant} />
       </form>
     </div>
   );

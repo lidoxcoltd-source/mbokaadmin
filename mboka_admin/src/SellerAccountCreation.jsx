@@ -13,6 +13,7 @@ function SellerAccountCreation() {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [shopName, setShopName] = useState('');
+  const [hasAccount, setHasAccount] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -30,7 +31,17 @@ function SellerAccountCreation() {
     if (storedPhone && storedPassword) {
       navigate('/seller-dashboard');
     }
-  }, [navigate]);
+
+    // Check if already has account in DB but not logged in
+    const checkIfAccountExists = async () => {
+      if (!formData.phone) return;
+      const accountsRef = collection(db, 'seller_accounts');
+      const q = query(accountsRef, where('phone', '==', formData.phone.trim()));
+      const querySnapshot = await getDocs(q);
+      setHasAccount(!querySnapshot.empty && !localStorage.getItem('sellerPhone'));
+    };
+    checkIfAccountExists();
+  }, [formData.phone, navigate]);
 
   const handleInputChange = (e) => {
     setFormData({
@@ -107,6 +118,14 @@ function SellerAccountCreation() {
   return (
     <div className="seller-account-creation-page seller-theme">
       <div className="account-creation-container">
+        {/* Show login button if account exists but not logged in */}
+        {hasAccount && (
+          <div style={{ marginBottom: 16, textAlign: 'center' }}>
+            <a href="/seller-login" className="btn-primary">
+              <FiUser /> Login to Your Seller Account
+            </a>
+          </div>
+        )}
         <div className="creation-header">
           <div className="header-icon">
             <FiUser />

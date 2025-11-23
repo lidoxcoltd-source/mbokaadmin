@@ -23,7 +23,7 @@
 }
 
 .settings-content {
-  max-width: 800px;
+  max-width: 1100px;
   margin: 0 auto;
 }
 
@@ -243,6 +243,54 @@
   font-size: 1rem;
   color: var(--text-secondary);
   margin: 1rem 0 0 0;
+}
+
+/* Professional two-column layout for settings */
+.pro-layout {
+  display: flex;
+  gap: 2rem;
+  align-items: flex-start;
+  flex-wrap: wrap; /* allow cards to wrap on smaller widths */
+  justify-content: space-between;
+}
+
+.block-section, .payment-section, .update-section {
+  flex: 1 1 320px;
+  min-width: 280px;
+  background: var(--surface-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-md);
+  margin-bottom: 0.75rem;
+}
+
+/* Ensure update section matches other cards when added */
+.update-section .section-title {
+  margin-top: 0;
+}
+
+.section-title {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+
+.section-desc {
+  font-size: 1rem;
+  color: var(--text-secondary);
+  margin-bottom: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .pro-layout {
+    flex-direction: column;
+    gap: 2rem;
+  }
+  .block-section, .payment-section {
+    margin-bottom: 0;
+  }
 }
 
 /* Responsive Design */

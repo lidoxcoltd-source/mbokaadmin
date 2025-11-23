@@ -140,7 +140,11 @@ function SellerDashboard() {
           )}
         </div>
         <div className="header-actions">
-          {sellerApprovalStatus === 'approved' ? (
+          {(!localStorage.getItem('sellerPhone') && sellerApprovalStatus) ? (
+            <a href="/seller-login" className="btn-primary">
+              <FiUser /> Login to Your Seller Account
+            </a>
+          ) : sellerApprovalStatus === 'approved' ? (
             <a href="/seller-submit" className="btn-primary">
               <FiPlus /> Wasilisha Bidhaa Mpya
             </a>

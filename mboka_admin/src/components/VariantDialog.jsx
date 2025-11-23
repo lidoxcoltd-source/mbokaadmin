@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import './VariantDialog.css';
 
 function VariantDialog({ isOpen, onClose, onSave, variant }) {
+  const firstInputRef = useRef(null);
   const [type, setType] = useState('');
   const [value, setValue] = useState('');
   const [stock, setStock] = useState('');
+  const [price, setPrice] = useState('0');
   const [others, setOthers] = useState('');
 
   useEffect(() => {
@@ -17,17 +20,29 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
       setValue(variant[typeKey] || '');
       setStock(variant.stock?.toString() || '');
       setOthers(variant.others || '');
+      setPrice(variant.price != null ? String(variant.price) : '0');
     } else {
       setType('');
       setValue('');
       setStock('');
       setOthers('');
+      setPrice('0');
     }
   }, [variant]);
 
-  if (!isOpen) {
-    return null;
-  }
+  // Focus first input and prevent background scrolling when dialog opens
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const t = setTimeout(() => firstInputRef.current?.focus?.(), 40);
+    return () => {
+      clearTimeout(t);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
 
   const handleSave = () => {
     if (!type || !value || !stock) {
@@ -40,16 +55,19 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
       stock: parseInt(stock, 10),
       others: others,
     };
+    // Always include a numeric price (default 0)
+    const parsed = parseFloat(price);
+    newVariant.price = !isNaN(parsed) ? parsed : 0;
     onSave(newVariant);
   };
 
-  return (
-    <div className="variant-dialog-overlay">
+  const dialog = (
+    <div className="variant-dialog-overlay" role="dialog" aria-modal="true">
       <div className="variant-dialog">
         <h2>{variant ? 'Edit Variant' : 'Add Variant'}</h2>
         <div className="form-group">
           <label>Type (e.g., Rangi)</label>
-          <input type="text" value={type} onChange={(e) => setType(e.target.value)} />
+          <input ref={firstInputRef} type="text" value={type} onChange={(e) => setType(e.target.value)} />
         </div>
         <div className="form-group">
           <label>Value (e.g., Red)</label>
@@ -58,6 +76,10 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
         <div className="form-group">
           <label>Stock</label>
           <input type="number" value={stock} onChange={(e) => setStock(e.target.value)} />
+        </div>
+        <div className="form-group">
+          <label>Price (Tsh) — increments of 100</label>
+          <input type="number" step="100" min="0" value={price} onChange={(e) => setPrice(e.target.value)} />
         </div>
         <div className="form-group">
           <label>Others</label>
@@ -70,6 +92,8 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
       </div>
     </div>
   );
+
+  return createPortal(dialog, document.body);
 }
 
 export default VariantDialog;
