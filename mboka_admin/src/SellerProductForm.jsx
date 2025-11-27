@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
 import { collection, addDoc, serverTimestamp, doc, getDoc, updateDoc, query, where, getDocs } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
-import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink } from 'react-icons/fi';
+import { FiPackage, FiDollarSign, FiHash, FiMapPin, FiPhone, FiCamera, FiCheckCircle, FiLoader, FiFileText, FiExternalLink, FiLogOut } from 'react-icons/fi';
 import './SellerProductForm.css';
 import VariantDialog from './components/VariantDialog';
 
@@ -43,6 +43,15 @@ function SellerProductForm() {
           alert('Akaunti yako bado haijaidhinishwa na msimamizi. Huwezi kuwasilisha bidhaa mpaka uidhinishwe.');
           navigate('/seller-dashboard');
           return;
+        } else {
+          // Pre-fill form with seller's phone and location if not in edit mode
+          if (!isEditMode) {
+            setFormData(prev => ({
+              ...prev,
+              phoneNumber: accountData.phone || '',
+              shopLocation: accountData.shopLocation || ''
+            }));
+          }
         }
       }
     } catch (error) {
@@ -242,6 +251,15 @@ function SellerProductForm() {
     return allImageUrls;
   };
 
+  const handleLogout = () => {
+    if (window.confirm('Are you sure you want to log out?')) {
+      localStorage.removeItem('sellerPhone');
+      localStorage.removeItem('sellerPassword');
+      localStorage.removeItem('sellerShopName');
+      navigate('/seller-login');
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -373,6 +391,7 @@ function SellerProductForm() {
   return (
     <div className="seller-form-container seller-theme">
       <div className="form-header">
+     
         <div className="header-icon">
           <FiPackage />
         </div>
@@ -564,9 +583,9 @@ function SellerProductForm() {
         </div>
 
         <div className="form-section">
-          <h3><FiPackage /> Varianti</h3>
+          <h3><FiPackage /> Aaina na Bei</h3>
           <div className="variants-header">
-            <button type="button" className="btn-add-variant" onClick={() => openVariantDialog()}>Ongeza Varianti</button>
+            <button type="button" className="btn-add-variant" onClick={() => openVariantDialog()}>Ongeza Aina</button>
           </div>
           <div className="variants-list">
             {variants.length === 0 ? <p>Hakuna varianti zilizoongezwa.</p> : variants.map((variant, idx) => {
@@ -619,6 +638,8 @@ function SellerProductForm() {
                 Ninakubali kufanya kazi na Mboka Online Shopping kwa masharti yaliyo hapo juu
               </label>
             </div>
+
+            
           </div>
         </div>
 
@@ -647,7 +668,11 @@ function SellerProductForm() {
         </button>
         <VariantDialog isOpen={isVariantDialogOpen} onClose={closeVariantDialog} onSave={handleSaveVariant} variant={editingVariant} />
       </form>
+
+      
     </div>
+
+    
   );
 }
 

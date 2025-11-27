@@ -2,14 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from './firebaseConfig';
 import { collection, addDoc, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
-import { FiUser, FiLock, FiPhone, FiArrowRight, FiCheckCircle } from 'react-icons/fi';
+import { FiUser, FiLock, FiPhone, FiArrowRight, FiCheckCircle, FiMapPin } from 'react-icons/fi';
 import './SellerAccountCreation.css';
 
 function SellerAccountCreation() {
   const [formData, setFormData] = useState({
     phone: '',
     password: '',
-    confirmPassword: ''
+    confirmPassword: '',
+    shopLocation: ''
   });
   const [isLoading, setIsLoading] = useState(false);
   const [shopName, setShopName] = useState('');
@@ -53,8 +54,8 @@ function SellerAccountCreation() {
   const handleCreateAccount = async (e) => {
     e.preventDefault();
 
-    if (!formData.phone.trim() || !formData.password.trim() || !formData.confirmPassword.trim()) {
-      alert('Tafadhali jaza sehemu zote');
+    if (!formData.phone.trim() || !formData.password.trim() || !formData.confirmPassword.trim() || !formData.shopLocation.trim()) {
+      alert('Tafadhali jaza sehemu zote, pamoja na Mahali pa Duka/Lango.');
       return;
     }
 
@@ -87,6 +88,7 @@ function SellerAccountCreation() {
         phone: formData.phone.trim(),
         password: formData.password.trim(),
         shopName: shopName,
+        shopLocation: formData.shopLocation.trim(),
         createdAt: serverTimestamp(),
         lastLogin: null,
         isActive: true,
@@ -182,6 +184,22 @@ function SellerAccountCreation() {
               onChange={handleInputChange}
               placeholder="Rudia nenosiri"
               minLength="6"
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="shopLocation">
+              <FiMapPin />
+              Mahali pa Duka/Lango
+            </label>
+            <input
+              type="text"
+              id="shopLocation"
+              name="shopLocation"
+              value={formData.shopLocation}
+              onChange={handleInputChange}
+              placeholder="k.m. Mtaa wa Uhuru, Kariakoo"
               required
             />
           </div>

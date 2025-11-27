@@ -769,3 +769,41 @@
     transform: translateY(0);
   }
 }
+
+/* Logout Button */
+.logout-btn {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    background: transparent;
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    padding: 0.5rem 1rem;
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: all 0.3s ease;
+    z-index: 2; /* Ensure it's above the shimmer effect */
+}
+
+.logout-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: white;
+    transform: translateY(-1px);
+}
+
+.logout-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+@media (min-width: 768px) {
+    .logout-btn {
+        top: 1.5rem;
+        right: 1.5rem;
+    }
+}

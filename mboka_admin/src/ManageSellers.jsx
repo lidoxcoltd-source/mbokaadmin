@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, startAfter, limit, getDocs, doc, updateDoc, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, query, orderBy, startAfter, limit, getDocs, doc, updateDoc, serverTimestamp, deleteDoc, getDoc, setDoc } from 'firebase/firestore';
 import { FiSearch, FiCheckCircle, FiXCircle, FiLoader, FiUser, FiPhone, FiMapPin, FiClock, FiTrash2 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import { usePermissions } from './hooks/usePermissions';
@@ -30,11 +30,52 @@ function ManageSellers() {
   const [searchTerm, setSearchTerm] = useState('');
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
   const [statusFilter, setStatusFilter] = useState('all'); // all, pending, approved, rejected
+  const [autoApprove, setAutoApprove] = useState(false);
+  const [isUpdatingSettings, setIsUpdatingSettings] = useState(false);
 
   const navigate = useNavigate();
   const { hasPermission, isSuperAdmin } = usePermissions();
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
   const observer = useRef();
+
+  const handleAutoApproveToggle = async () => {
+    if (!isSuperAdmin) {
+        alert('You do not have permission to change this setting.');
+        return;
+    }
+    setIsUpdatingSettings(true);
+    const newAutoApproveState = !autoApprove;
+    try {
+        await setDoc(doc(db, 'settings', 'sellerManagement'), { autoApprove: newAutoApproveState }, { merge: true });
+        setAutoApprove(newAutoApproveState);
+        alert(`Auto approve new sellers is now ${newAutoApproveState ? 'ENABLED' : 'DISABLED'}.`);
+    } catch (error) {
+        console.error('Error updating auto-approve setting:', error);
+        alert('Failed to update setting. Please try again.');
+    } finally {
+        setIsUpdatingSettings(false);
+    }
+  };
+
+  
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      try {
+        const settingDoc = await getDoc(doc(db, 'settings', 'sellerManagement'));
+        if (settingDoc.exists() && settingDoc.data().autoApprove) {
+          setAutoApprove(true);
+        } else {
+          setAutoApprove(false);
+        }
+      } catch (error) {
+        console.error("Error fetching settings:", error);
+      }
+    };
+    if (isSuperAdmin) {
+        fetchSettings();
+    }
+  }, [isSuperAdmin]);
 
   const fetchSellers = useCallback(async (search, lastVisible) => {
     if (!hasMore && lastVisible) return;
@@ -222,6 +263,23 @@ function ManageSellers() {
             <option value="rejected">Rejected</option>
           </select>
         </div>
+
+        {isSuperAdmin && (
+          <div className="auto-approve-toggle">
+            <span className="toggle-label">Auto-Approve New Sellers</span>
+            <div className="toggle-switch">
+              <input
+                type="checkbox"
+                id="auto-approve"
+                checked={autoApprove}
+                onChange={handleAutoApproveToggle}
+                disabled={isUpdatingSettings}
+              />
+              <label className="slider" htmlFor="auto-approve"></label>
+            </div>
+            {isUpdatingSettings && <FiLoader className="spin-small" />}
+          </div>
+        )}
       </div>
 
       <div className="sellers-grid">
