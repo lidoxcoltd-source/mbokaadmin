@@ -8,10 +8,13 @@ import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import './ProductForm.css';
 import VariantDialog from './components/VariantDialog';
+import ImageEditorDialog from './components/ImageEditorDialog';
 import imageCompression from 'browser-image-compression';
 import { useCollectionData } from './hooks';
 import { useAuthContext } from './auth/AuthContext';
-import { FiPlus, FiImage } from 'react-icons/fi';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
+import { FiPlus, FiImage, FiTrash2 } from 'react-icons/fi';
+import CategoryFormDialog from './components/CategoryFormDialog.jsx';
 
 function ProductForm() {
   const { productId } = useParams();
@@ -44,12 +47,15 @@ function ProductForm() {
   const [tags, setTags] = useState([]);
   const [variants, setVariants] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [isCompressing, setIsCompressing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const [isVariantDialogOpen, setIsVariantDialogOpen] = useState(false);
   const [editingVariant, setEditingVariant] = useState(null);
   const [editingVariantIndex, setEditingVariantIndex] = useState(null);
+
+  const [imageQueue, setImageQueue] = useState([]);
+  const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
+  const [editingImageFile, setEditingImageFile] = useState(null);
 
   const [allCategories, categoriesLoading] = useCollectionData('categories');
   const [tagsData, tagsLoading] = useCollectionData('settings');
@@ -59,6 +65,48 @@ function ProductForm() {
   const [categoryDialogData, setCategoryDialogData] = useState(null);
 
   const quillRef = useRef(null);
+
+  // Effect to process the image queue
+  useEffect(() => {
+    if (imageQueue.length > 0 && !isImageEditorOpen) {
+      setEditingImageFile(imageQueue[0]);
+      setIsImageEditorOpen(true);
+    }
+  }, [imageQueue, isImageEditorOpen]);
+
+  const combinedImages = [
+    ...existingImageUrls.map(url => ({ type: 'existing', src: url })),
+    ...newImages.map(file => ({ type: 'new', src: URL.createObjectURL(file), fileObject: file }))
+  ];
+
+  const handleDeleteImage = (indexToDelete, imageType) => {
+    if (imageType === 'existing') {
+      setExistingImageUrls(prev => prev.filter((_, i) => i !== indexToDelete));
+    } else {
+      // For 'new' images, the index needs to be adjusted
+      const adjustedIndex = indexToDelete - existingImageUrls.length;
+      setNewImages(prev => prev.filter((_, i) => i !== adjustedIndex));
+    }
+  };
+  
+  const onDragEnd = (result) => {
+    if (!result.destination) return;
+  
+    const items = Array.from(combinedImages);
+    const [reorderedItem] = items.splice(result.source.index, 1);
+    items.splice(result.destination.index, 0, reorderedItem);
+  
+    const newExisting = items
+      .filter(item => item.type === 'existing')
+      .map(item => item.src);
+  
+    const newNew = items
+      .filter(item => item.type === 'new')
+      .map(item => item.fileObject);
+  
+    setExistingImageUrls(newExisting);
+    setNewImages(newNew);
+  };
 
   useEffect(() => {
     if (allCategories) {
@@ -179,58 +227,84 @@ function ProductForm() {
     setCategoryDialogData(null);
   };
 
-  const handleImageChange = async (e) => {
+  const handleImageChange = (e) => {
     const files = Array.from(e.target.files);
-    if (!files.length) return;
+    if (files.length > 0) {
+      setImageQueue(prev => [...prev, ...files]);
+    }
+    e.target.value = null; // Reset file input
+  };
+  
+  const handleImageSave = (compressedFile) => {
+    setNewImages(prev => [...prev, compressedFile]);
+    // Dequeue the processed image and close the dialog
+    setImageQueue(prev => prev.slice(1));
+    setIsImageEditorOpen(false);
+  };
 
-    setIsCompressing(true);
-    const compressionOptions = {
-      maxSizeMB: 1,
-      maxWidthOrHeight: 1024,
-      useWebWorker: true,
-    };
+  const handleCloseImageEditor = () => {
+    // Dequeue the image without saving and close the dialog
+    setImageQueue(prev => prev.slice(1));
+    setIsImageEditorOpen(false);
+  };
 
+  const uploadImageAndGetURL = async (imageFile) => {
+    // This function can be used for any ad-hoc image upload
+    setLoading(true);
     try {
-      const compressedFiles = await Promise.all(
-        files.map(file => imageCompression(file, compressionOptions))
-      );
-      setNewImages(prevImages => [...prevImages, ...compressedFiles]);
+      const compressed = await imageCompression(imageFile, {
+        maxSizeMB: 1,
+        maxWidthOrHeight: 1280,
+        useWebWorker: true,
+      });
+      const storageRef = ref(storage, `variant_images/${Date.now()}_${compressed.name}`);
+      await uploadBytes(storageRef, compressed);
+      const downloadURL = await getDownloadURL(storageRef);
+      return downloadURL;
     } catch (error) {
-      console.error("Error during image compression:", error);
-      alert("There was an error compressing the images.");
+      console.error("Error uploading image:", error);
+      alert("Failed to upload variant image.");
+      return null;
     } finally {
-      setIsCompressing(false);
+      setLoading(false);
     }
   };
 
-  const handleSaveVariant = (newVariant) => {
-    const save = async () => {
-      if (editingVariantIndex !== null) {
-        const updatedVariants = [...variants];
-        updatedVariants[editingVariantIndex] = newVariant;
-        setVariants(updatedVariants);
-        if (isEditMode) {
-          try {
-            await updateDoc(doc(db, 'products', productId), { variants: updatedVariants, timestamp: serverTimestamp() });
-          } catch (err) {
-            console.error('Failed to update variants in Firestore:', err);
-            alert('Variant saved locally but failed to update on server.');
-          }
-        }
+  const handleSaveVariant = async (newVariant) => {
+    let finalVariant = { ...newVariant };
+    
+    // Check if the image is a new file that needs uploading
+    if (finalVariant.image && finalVariant.image instanceof File) {
+      const imageUrl = await uploadImageAndGetURL(finalVariant.image);
+      if (imageUrl) {
+        finalVariant.image = imageUrl;
       } else {
-        const updatedVariants = [...variants, newVariant];
-        setVariants(updatedVariants);
-        if (isEditMode) {
-          try {
-            await updateDoc(doc(db, 'products', productId), { variants: updatedVariants, timestamp: serverTimestamp() });
-          } catch (err) {
-            console.error('Failed to add variant to Firestore:', err);
-            alert('Variant added locally but failed to update on server.');
-          }
+        // Handle upload failure, maybe by not closing the dialog
+        return; 
+      }
+    }
+  
+    const save = async () => {
+      let updatedVariants;
+      if (editingVariantIndex !== null) {
+        updatedVariants = [...variants];
+        updatedVariants[editingVariantIndex] = finalVariant;
+      } else {
+        updatedVariants = [...variants, finalVariant];
+      }
+      setVariants(updatedVariants);
+
+      if (isEditMode) {
+        try {
+          await updateDoc(doc(db, 'products', productId), { variants: updatedVariants, timestamp: serverTimestamp() });
+        } catch (err) {
+          console.error('Failed to update variants in Firestore:', err);
+          alert('Variant saved locally but failed to update on server.');
         }
       }
       closeVariantDialog();
     };
+    
     save();
   };
 
@@ -262,7 +336,6 @@ function ProductForm() {
       }
     }
   };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -276,7 +349,6 @@ function ProductForm() {
               contentType: image.type,
             };
             const uploadTask = uploadBytesResumable(storageRef, image, metadata);
-
             uploadTask.on('state_changed',
               (snapshot) => {
                 const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
@@ -295,9 +367,7 @@ function ProductForm() {
         });
         newImageUrls = await Promise.all(uploadPromises);
       }
-
       const finalImageUrls = [...existingImageUrls, ...newImageUrls];
-
       if (isEditMode) {
         const productData = {
           ...product,
@@ -603,13 +673,38 @@ function ProductForm() {
               <label>Product Images *</label>
               <label htmlFor="image-upload" className="image-upload-area">
                 <p>Click or drag and drop to upload images</p>
-                <input id="image-upload" type="file" multiple onChange={handleImageChange} accept="image/*" disabled={isCompressing} />
+                <input id="image-upload" type="file" multiple onChange={handleImageChange} accept="image/*" />
               </label>
-              {isCompressing && <p className="compressing-text">Compressing images, please wait...</p>}
-              <div className="image-previews">
-                {existingImageUrls.map((url, i) => <div key={`ex-${i}`} className="img-preview"><img src={url} alt="Existing" /></div>)}
-                {newImages.map((img, i) => <div key={`new-${i}`} className="img-preview"><img src={URL.createObjectURL(img)} alt="New" /></div>)}
-              </div>
+              <DragDropContext onDragEnd={onDragEnd}>
+                <Droppable droppableId="image-previews" direction="horizontal">
+                  {(provided) => (
+                    <div className="image-previews" {...provided.droppableProps} ref={provided.innerRef}>
+                      {combinedImages.map((img, i) => (
+                        <Draggable key={img.src} draggableId={img.src} index={i}>
+                          {(provided, snapshot) => (
+                            <div
+                              ref={provided.innerRef}
+                              {...provided.draggableProps}
+                              {...provided.dragHandleProps}
+                              className={`img-preview ${snapshot.isDragging ? 'dragging' : ''}`}
+                            >
+                              <img src={img.src} alt="Product" />
+                              <button
+                                type="button"
+                                className="delete-img-btn"
+                                onClick={() => handleDeleteImage(i, img.type)}
+                              >
+                                <FiTrash2 />
+                              </button>
+                            </div>
+                          )}
+                        </Draggable>
+                      ))}
+                      {provided.placeholder}
+                    </div>
+                  )}
+                </Droppable>
+              </DragDropContext>
             </div>
           </div>
         </div>
@@ -688,8 +783,8 @@ function ProductForm() {
         </div>
 
         <div className="form-actions">
-          <button type="submit" className="btn-primary submit-btn" disabled={loading || isCompressing || uploadProgress > 0}>
-            {loading ? 'Saving...' : (isCompressing ? 'Compressing...' : (isEditMode ? 'Update Product' : 'Upload Product'))}
+          <button type="submit" className="btn-primary submit-btn" disabled={loading || uploadProgress > 0}>
+            {loading ? 'Saving...' : (isEditMode ? 'Update Product' : 'Upload Product')}
           </button>
         </div>
       </form>
@@ -700,6 +795,13 @@ function ProductForm() {
         onSave={handleSaveVariant}
         variant={editingVariant}
         productImages={[...existingImageUrls, ...newImages.map(f => URL.createObjectURL(f))]}
+      />
+
+      <ImageEditorDialog
+        isOpen={isImageEditorOpen}
+        onClose={handleCloseImageEditor}
+        onSave={handleImageSave}
+        file={editingImageFile}
       />
 
       {isCategoryDialogOpen && (
@@ -734,223 +836,6 @@ function ProductForm() {
   );
 }
 
-// Category Form Dialog Component (copied from ManageCategories.jsx)
-const CategoryFormDialog = ({ isOpen, onClose, mode, type, data, currentUser, onCategoryCreated }) => {
-  const [name, setName] = useState(data?.name || '');
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreview, setImagePreview] = useState(data?.image || null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-  const [dragActive, setDragActive] = useState(false);
-  const fileInputRef = useRef(null);
 
-  useEffect(() => {
-    const handleEsc = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
-
-  const title = `${mode === 'add' ? 'Add' : 'Edit'} ${type === 'category' ? 'Category' : 'Subcategory'}`;
-
-  const handleImagePick = (file) => {
-    if (!file) return;
-    setImageFile(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
-
-  const onFileInputChange = (e) => handleImagePick(e.target.files[0]);
-
-  const triggerFileDialog = () => {
-    if (!isLoading) fileInputRef.current?.click();
-  };
-
-  const onKeyDownUpload = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      triggerFileDialog();
-    }
-  };
-
-  const onDragEnter = (e) => { e.preventDefault(); e.stopPropagation(); setDragActive(true); };
-  const onDragLeave = (e) => { e.preventDefault(); e.stopPropagation(); setDragActive(false); };
-  const onDragOver = (e) => { e.preventDefault(); e.stopPropagation(); };
-  const onDrop = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    setDragActive(false);
-    if (e.dataTransfer.files?.[0]) handleImagePick(e.dataTransfer.files[0]);
-  };
-
-  const removeImage = () => {
-    setImageFile(null);
-    setImagePreview(null);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setErrorMsg('');
-    if (!name || (!imageFile && mode === 'add' && !imagePreview)) {
-      setErrorMsg('Name and image are required.');
-      return;
-    }
-    setIsLoading(true);
-    try {
-      let imageUrl = data?.image;
-      if (imageFile) {
-        const storageRef = ref(storage, `category_images/${Date.now()}_${imageFile.name}`);
-        await uploadBytes(storageRef, imageFile);
-        imageUrl = await getDownloadURL(storageRef);
-      }
-      const payload = { name, image: imageUrl };
-      if (type === 'category') {
-        if (mode === 'add') {
-          const docRef = await addDoc(collection(db, 'categories'), {
-            ...payload,
-            timestamp: serverTimestamp(),
-            added_by: currentUser.uid,
-            subcategories: [],
-          });
-          // Call the callback with the new category
-          if (onCategoryCreated) {
-            onCategoryCreated({ id: docRef.id, ...payload, subcategories: [] });
-          }
-        } else {
-          await updateDoc(doc(db, 'categories', data.id), payload);
-        }
-      } else {
-        // Handle subcategory creation/editing
-        const categoryDocRef = doc(db, 'categories', data.categoryId);
-        if (mode === 'add') {
-          await updateDoc(categoryDocRef, { subcategories: arrayUnion(payload) });
-        } else {
-          // For editing subcategory, we need to replace the old one with the new one
-          const categoryDoc = await getDoc(categoryDocRef);
-          const existingSubcategories = categoryDoc.data().subcategories || [];
-          const subIndex = existingSubcategories.findIndex(
-            s => s.name === data.name && s.image === data.image
-          );
-          if (subIndex > -1) {
-            existingSubcategories[subIndex] = payload;
-            await updateDoc(categoryDocRef, { subcategories: existingSubcategories });
-          }
-        }
-        // Refresh subcategories after creation/editing
-        if (data.categoryId) {
-          const updatedCategoryDoc = await getDoc(categoryDocRef);
-          const updatedCategory = { id: data.categoryId, ...updatedCategoryDoc.data() };
-          if (onCategoryCreated) {
-            onCategoryCreated(updatedCategory);
-          }
-        }
-      }
-      onClose();
-    } catch (error) {
-      console.error(error);
-      setErrorMsg(`Failed to ${mode} ${type}.`);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  if (!isOpen) return null;
-
-  return (
-    <div className="dialog-overlay" onClick={onClose} aria-modal="true" role="dialog">
-      <div
-        className="dialog-box"
-        onClick={(e) => e.stopPropagation()}
-        aria-label={title}
-      >
-        <div className="dialog-header">
-          <h3>{title}</h3>
-          <button
-            type="button"
-            className="icon-btn close-btn"
-            onClick={onClose}
-            aria-label="Close dialog"
-          >×</button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="dialog-form">
-          <div className="form-group">
-            <label>Name</label>
-            <input
-              type="text"
-              value={name}
-              placeholder="Enter name..."
-              onChange={(e) => setName(e.target.value)}
-              disabled={isLoading}
-              required
-            />
-          </div>
-
-          <div
-            className={`form-group drop-zone ${dragActive ? 'drag-active' : ''}`}
-            onDragEnter={onDragEnter}
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onDrop={onDrop}
-          >
-            <label>Image</label>
-            <div className="drop-zone-inner">
-              {imagePreview ? (
-                <div className="preview-wrapper">
-                  <img src={imagePreview} alt="Preview" className="image-preview" />
-                  <div className="preview-actions">
-                    <button
-                      type="button"
-                      onClick={triggerFileDialog}
-                      className="icon-btn"
-                    >
-                      Change
-                    </button>
-                    <button type="button" onClick={removeImage} className="icon-btn danger">
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className="placeholder"
-                  role="button"
-                  tabIndex={0}
-                  onClick={triggerFileDialog}
-                  onKeyDown={onKeyDownUpload}
-                >
-                  <FiImage />
-                  <p>Drag & drop or click to upload</p>
-                </div>
-              )}
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={onFileInputChange}
-                disabled={isLoading}
-              />
-            </div>
-          </div>
-
-          {errorMsg && <div className="form-error" role="alert">{errorMsg}</div>}
-
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={onClose}
-              disabled={isLoading}
-            >Cancel</button>
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={isLoading}
-            >
-              {isLoading ? 'Saving...' : 'Save'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-};
 
 export default ProductForm;

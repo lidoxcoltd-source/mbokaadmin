@@ -1,38 +1,50 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './VariantDialog.css';
+import { FiUpload, FiTrash2 } from 'react-icons/fi';
 
 function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] }) {
   const firstInputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const [type, setType] = useState('');
   const [value, setValue] = useState('');
   const [stock, setStock] = useState('');
   const [price, setPrice] = useState('0');
   const [others, setOthers] = useState('');
-  const [image, setImage] = useState('');
+  const [image, setImage] = useState(null); // Can be a URL string or a File object
+  const [imagePreview, setImagePreview] = useState('');
 
   useEffect(() => {
     if (variant) {
-      // This is a simplified assumption. The Flutter code is more complex.
-      // We'll assume the variant object has keys like 'type', 'value', 'stock', 'others'.
-      // This will need to be adjusted based on the actual data structure.
       const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price' && k !== 'image');
       setType(typeKey || '');
       setValue(variant[typeKey] || '');
       setStock(variant.stock?.toString() || '');
       setOthers(variant.others || '');
       setPrice(variant.price != null ? String(variant.price) : '0');
+      setImage(variant.image || null);
     } else {
+      // Reset for new variant
       setType('');
       setValue('');
       setStock('');
       setOthers('');
       setPrice('0');
-      setImage('');
+      setImage(null);
     }
   }, [variant]);
 
-  // Focus first input and prevent background scrolling when dialog opens
+  useEffect(() => {
+    // Update image preview
+    if (image instanceof File) {
+      setImagePreview(URL.createObjectURL(image));
+    } else if (typeof image === 'string') {
+      setImagePreview(image);
+    } else {
+      setImagePreview('');
+    }
+  }, [image]);
+
   useEffect(() => {
     if (!isOpen) return undefined;
     const prevOverflow = document.body.style.overflow;
@@ -51,17 +63,26 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
       alert('Please fill all variant fields.');
       return;
     }
-    // The key of the variant will be the 'type'
     const newVariant = {
       [type]: value,
       stock: parseInt(stock, 10),
       others,
-      image,
+      image, // This will be either the File object or the URL string
     };
-    // Always include a numeric price (default 0)
     const parsed = parseFloat(price);
     newVariant.price = !isNaN(parsed) ? parsed : 0;
     onSave(newVariant);
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setImage(file);
+    }
+  };
+
+  const removeImage = () => {
+    setImage(null);
   };
 
   const dialog = (
@@ -88,9 +109,36 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
           <label>Others</label>
           <input type="text" value={others} onChange={(e) => setOthers(e.target.value)} />
         </div>
+
+        <div className="form-group">
+          <label>Variant Image</label>
+          <div className="variant-image-area">
+            {imagePreview ? (
+              <div className="variant-image-preview">
+                <img src={imagePreview} alt="Variant" />
+                <button onClick={removeImage} className="remove-image-btn" aria-label="Remove Image">
+                  <FiTrash2 />
+                </button>
+              </div>
+            ) : (
+              <div className="variant-image-upload" onClick={() => fileInputRef.current?.click()}>
+                <FiUpload />
+                <span>Upload Image</span>
+              </div>
+            )}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              accept="image/*"
+              style={{ display: 'none' }}
+            />
+          </div>
+        </div>
+        
         {productImages.length > 0 && (
           <div className="form-group">
-            <label>Variant Image</label>
+            <label>Or select from existing product images</label>
             <div className="variant-image-selector">
               {productImages.map((imgUrl, idx) => (
                 <img
@@ -106,6 +154,7 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
             </div>
           </div>
         )}
+
         <div className="dialog-actions">
           <button onClick={onClose} className="btn-cancel">Cancel</button>
           <button onClick={handleSave} className="btn-save">Save</button>
