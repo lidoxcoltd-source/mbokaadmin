@@ -2,20 +2,21 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './VariantDialog.css';
 
-function VariantDialog({ isOpen, onClose, onSave, variant }) {
+function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] }) {
   const firstInputRef = useRef(null);
   const [type, setType] = useState('');
   const [value, setValue] = useState('');
   const [stock, setStock] = useState('');
   const [price, setPrice] = useState('0');
   const [others, setOthers] = useState('');
+  const [image, setImage] = useState('');
 
   useEffect(() => {
     if (variant) {
       // This is a simplified assumption. The Flutter code is more complex.
       // We'll assume the variant object has keys like 'type', 'value', 'stock', 'others'.
       // This will need to be adjusted based on the actual data structure.
-      const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others');
+      const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price' && k !== 'image');
       setType(typeKey || '');
       setValue(variant[typeKey] || '');
       setStock(variant.stock?.toString() || '');
@@ -27,6 +28,7 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
       setStock('');
       setOthers('');
       setPrice('0');
+      setImage('');
     }
   }, [variant]);
 
@@ -53,7 +55,8 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
     const newVariant = {
       [type]: value,
       stock: parseInt(stock, 10),
-      others: others,
+      others,
+      image,
     };
     // Always include a numeric price (default 0)
     const parsed = parseFloat(price);
@@ -85,6 +88,24 @@ function VariantDialog({ isOpen, onClose, onSave, variant }) {
           <label>Others</label>
           <input type="text" value={others} onChange={(e) => setOthers(e.target.value)} />
         </div>
+        {productImages.length > 0 && (
+          <div className="form-group">
+            <label>Variant Image</label>
+            <div className="variant-image-selector">
+              {productImages.map((imgUrl, idx) => (
+                <img
+                  key={idx}
+                  src={imgUrl}
+                  alt={`Product image ${idx + 1}`}
+                  className={`variant-image-option ${image === imgUrl ? 'selected' : ''}`}
+                  onClick={() => setImage(imgUrl)}
+                  onKeyDown={(e) => e.key === 'Enter' && setImage(imgUrl)}
+                  tabIndex={0}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         <div className="dialog-actions">
           <button onClick={onClose} className="btn-cancel">Cancel</button>
           <button onClick={handleSave} className="btn-save">Save</button>

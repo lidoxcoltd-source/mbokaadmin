@@ -125,7 +125,7 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
         )}
         <div className="order-card-icon" style={{ backgroundColor: `${color}20` }}>
           {order.items?.[0]?.imageUrl ? (
-            <img src={order.items[0].imageUrl} alt="product" className="order-item-image" />
+            <img src={order.items[0].variantImage || order.items[0].imageUrl} alt="product" className="order-item-image" />
           ) : (
             <span>{icon}</span>
           )}
@@ -165,7 +165,7 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
             <h4>Items</h4>
             {order.items?.map((item, index) => (
               <div key={index} className="order-item">
-                <img src={item.imageUrl || 'https://via.placeholder.com/40'} alt={item.item_name} className="order-item-image-sm" />
+                <img src={item.variantImage || item.imageUrl || 'https://via.placeholder.com/40'} alt={item.item_name} className="order-item-image-sm" />
                 <div className="order-item-info">
                   <div>{item.item_name} (Qty: {item.quantity || 1})</div>
                   <small>{Object.entries(item.variants || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</small>
@@ -206,21 +206,28 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
   const selectAllRef = useRef(null);
 
   useEffect(() => {
-    setLoading(true);
-    let q = query(
+    const q = query(
       collection(db, 'order_tracking'),
-      where('status', '==', status)
+      where('status', '==', status),
+      orderBy(sortOption.field, sortOption.direction)
     );
 
-    if (searchTerm) {
-      q = query(q, where('searchKeywords', 'array-contains', searchTerm.toLowerCase()));
-    }
-
-    q = query(q, orderBy(sortOption.field, sortOption.direction));
-
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const fetchedOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setOrders(fetchedOrders);
+      let fetchedOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+      // Apply client-side search filtering
+      if (searchTerm) {
+        const term = searchTerm.toLowerCase();
+        fetchedOrders = fetchedOrders.filter(order => {
+          const orderId = (order.orderId || order.id).toLowerCase();
+          const buyerName = (order.buyer_name || '').toLowerCase();
+          const buyerPhone = (order.buyerPhone || '').toLowerCase();
+          return orderId.includes(term) || buyerName.includes(term) || buyerPhone.includes(term);
+        });
+      }
+
+      setOrders(fetchedOrders); // Set the (potentially filtered) list
+
       // Prune selections to only currently visible orders
       setSelectedIds(prev => {
         const next = new Set();
@@ -233,7 +240,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
       console.error("Error fetching orders:", error);
       setLoading(false);
     });
-
+    
     return () => unsubscribe();
   }, [status, searchTerm, sortOption]);
 

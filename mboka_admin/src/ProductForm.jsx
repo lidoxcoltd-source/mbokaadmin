@@ -656,12 +656,17 @@ function ProductForm() {
           <div className="panel-body">
             <div className="variants-list">
               {variants.length === 0 ? <p>No variants added.</p> : variants.map((variant, index) => {
-                const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others');
+                const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price' && k !== 'image');
                 return (
                   <div key={index} className="variant-item">
+                    {variant.image && (
+                      <img src={variant.image} alt="Variant" className="variant-image-thumbnail" />
+                    )}
                     <div className="variant-details">
-                      <span className="variant-type">{typeKey}:</span>
-                      <span className="variant-value">{variant[typeKey]}</span>
+                      <div>
+                        <span className="variant-type">{typeKey}:</span>
+                        <span className="variant-value">{variant[typeKey]}</span>
+                      </div>
                       <span className="variant-stock">(Stock: {variant.stock})</span>
                       {(() => {
                         const raw = variant.price != null && variant.price !== '' ? Number(variant.price) : 0;
@@ -689,7 +694,13 @@ function ProductForm() {
         </div>
       </form>
 
-      <VariantDialog isOpen={isVariantDialogOpen} onClose={closeVariantDialog} onSave={handleSaveVariant} variant={editingVariant} />
+      <VariantDialog
+        isOpen={isVariantDialogOpen}
+        onClose={closeVariantDialog}
+        onSave={handleSaveVariant}
+        variant={editingVariant}
+        productImages={[...existingImageUrls, ...newImages.map(f => URL.createObjectURL(f))]}
+      />
 
       {isCategoryDialogOpen && (
         <CategoryFormDialog

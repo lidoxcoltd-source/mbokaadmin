@@ -150,10 +150,20 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+
+  gap: 1rem;
   padding: 1rem;
   background-color: var(--bg-color);
   border-radius: var(--radius-md);
   margin-bottom: 0.75rem;
+}
+.variant-image-thumbnail {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
 }
 
 .variant-actions button {
