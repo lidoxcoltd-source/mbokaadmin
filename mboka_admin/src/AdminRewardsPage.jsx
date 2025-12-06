@@ -3,6 +3,7 @@ import useAdminRewards from "./hooks/useAdminRewards";
 import { auth, db } from "./firebaseConfig";
 import { doc, getDoc } from "firebase/firestore";
 import './AdminRewardsPage.css';
+import { formatNumber } from './utils/formatters';
 
 const AdminRewardsPage = () => {
   const {
@@ -264,12 +265,12 @@ const AdminRewardsPage = () => {
         <div className="summary-item">
           <span>Rejected {rejected}</span>
         </div>
-        <div className="summary-item">
-          <span>Pts {totalPts.toLocaleString()}</span>
-        </div>
-        <div className="summary-item">
-          <span>Tsh {totalAmt.toLocaleString()}</span>
-        </div>
+          <div className="summary-item">
+            <span>Pts {formatNumber(totalPts)}</span>
+          </div>
+          <div className="summary-item">
+            <span>Tsh {formatNumber(totalAmt)}</span>
+          </div>
       </div>
       <div className="tabs">
         {tabs.map((tab, index) => (
@@ -301,13 +302,13 @@ const AdminRewardsPage = () => {
         <div>
           <div className="list-header">
             <span>{filteredWithdrawals.length} {tabs[tabIndex]}</span>
-            <span>Pts {filteredWithdrawals.reduce((sum, w) => sum + (w.points || 0), 0).toLocaleString()} • Tsh {filteredWithdrawals.reduce((sum, w) => sum + (w.amount_tzs || 0), 0).toLocaleString()}</span>
+            <span>Pts {formatNumber(filteredWithdrawals.reduce((sum, w) => sum + (w.points || 0), 0))} • Tsh {formatNumber(filteredWithdrawals.reduce((sum, w) => sum + (w.amount_tzs || 0), 0))}</span>
           </div>
           <div className="withdrawal-list">
             {filteredWithdrawals.map((w) => (
               <div key={w.id} className="withdrawal-card">
                 <div className="card-main">
-                  <div className="card-amount">Tsh {(w.amount_tzs || 0).toLocaleString()} • {w.points || 0} pts</div>
+                  <div className="card-amount">Tsh {formatNumber(w.amount_tzs || 0)} • {formatNumber(w.points || 0)} pts</div>
                   <div className="card-details">{w.method || '—'}</div>
                   <div className="card-details">{w.account || '—'}</div>
                   <div className="card-details">Created: {formatDate(w.created_at)}</div>

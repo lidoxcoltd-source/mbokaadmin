@@ -1,11 +1,6 @@
 import React, { useMemo } from 'react';
 import { FiPackage, FiImage } from 'react-icons/fi';
-
-const currencyFormatter = new Intl.NumberFormat(undefined, {
-  style: 'currency',
-  currency: 'USD',
-  minimumFractionDigits: 2,
-});
+import { formatCurrency } from './utils/formatters';
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   year: 'numeric',
@@ -50,7 +45,7 @@ export function RecentProducts({ products = [], compact = false }) {
           <tbody>
             {display.map(p => {
               const price = typeof p.price === 'number'
-                ? currencyFormatter.format(p.price)
+                ? formatCurrency(p.price, 'USD')
                 : '—';
               const stock = (p.stock ?? '—');
               const ts = p.timestamp?._seconds

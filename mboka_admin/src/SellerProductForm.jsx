@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { formatNumber } from './utils/formatters';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
 import { collection, addDoc, serverTimestamp, doc, getDoc, updateDoc, query, where, getDocs } from 'firebase/firestore';
@@ -591,8 +592,7 @@ function SellerProductForm() {
             {variants.length === 0 ? <p>Hakuna varianti zilizoongezwa.</p> : variants.map((variant, idx) => {
               const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price');
               const raw = variant.price != null && variant.price !== '' ? Number(variant.price) : 0;
-              const isInt = Number.isFinite(raw) && Math.floor(raw) === raw;
-              const display = isInt ? String(raw) : raw.toFixed(2);
+              const display = formatNumber(raw);
               return (
                 <div key={idx} className="variant-item">
                   <div className="variant-details">

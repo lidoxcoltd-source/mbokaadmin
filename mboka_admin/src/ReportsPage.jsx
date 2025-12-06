@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { formatNumber } from './utils/formatters';
 import { db } from './firebaseConfig';
 import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
 import {
@@ -400,7 +401,7 @@ const ReportsPage = () => {
                 </div>
                 <div className="metric-content">
                   <h3>Total Revenue</h3>
-                  <p className="metric-value">Tsh {revenueMetrics.totalRevenue.toLocaleString()}</p>
+                  <p className="metric-value">Tsh {formatNumber(revenueMetrics.totalRevenue)}</p>
                   <span className="metric-change positive">Ready for orders</span>
                 </div>
               </div>
@@ -414,7 +415,7 @@ const ReportsPage = () => {
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" />
                     <YAxis />
-                    <Tooltip formatter={(value) => [`Tsh ${value.toLocaleString()}`, 'Sales']} />
+                    <Tooltip formatter={(value) => [`Tsh ${formatNumber(value)}`, 'Sales']} />
                     <Area type="monotone" dataKey="sales" stroke="#007bff" fill="#007bff" fillOpacity={0.1} />
                   </AreaChart>
                 </ResponsiveContainer>
@@ -454,11 +455,11 @@ const ReportsPage = () => {
             <div className="sales-metrics">
               <div className="metric-item">
                 <span className="metric-label">Total Revenue</span>
-                <span className="metric-value">Tsh {revenueMetrics.totalRevenue.toLocaleString()}</span>
+                <span className="metric-value">Tsh {formatNumber(revenueMetrics.totalRevenue)}</span>
               </div>
               <div className="metric-item">
                 <span className="metric-label">Average Order Value</span>
-                <span className="metric-value">Tsh {revenueMetrics.avgOrderValue.toLocaleString()}</span>
+                <span className="metric-value">Tsh {formatNumber(revenueMetrics.avgOrderValue)}</span>
               </div>
               <div className="metric-item">
                 <span className="metric-label">Order Completion Rate</span>
@@ -474,7 +475,7 @@ const ReportsPage = () => {
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" />
                     <YAxis />
-                    <Tooltip formatter={(value) => [`Tsh ${value.toLocaleString()}`, 'Sales']} />
+                    <Tooltip formatter={(value) => [`Tsh ${formatNumber(value)}`, 'Sales']} />
                     <Line type="monotone" dataKey="sales" stroke="#28a745" strokeWidth={3} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -560,7 +561,7 @@ const ReportsPage = () => {
                 <div key={index} className="table-row">
                   <span className="product-name">{product.name}</span>
                   <span className="product-quantity">{product.quantity}</span>
-                  <span className="product-revenue">Tsh {product.revenue.toLocaleString()}</span>
+                  <span className="product-revenue">Tsh {formatNumber(product.revenue)}</span>
                 </div>
               ))}
             </div>
@@ -572,7 +573,7 @@ const ReportsPage = () => {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis type="number" />
                   <YAxis dataKey="name" type="category" width={150} />
-                  <Tooltip formatter={(value) => [`Tsh ${value.toLocaleString()}`, 'Revenue']} />
+                  <Tooltip formatter={(value) => [`Tsh ${formatNumber(value)}`, 'Revenue']} />
                   <Bar dataKey="revenue" fill="#17a2b8" />
                 </BarChart>
               </ResponsiveContainer>

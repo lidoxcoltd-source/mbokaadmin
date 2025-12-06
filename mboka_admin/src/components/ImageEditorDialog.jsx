@@ -57,7 +57,6 @@ function ImageEditorDialog({ isOpen, onClose, onSave, file }) {
     if (selectedOption && selectedOption.compressedFile) {
       onSave(selectedOption.compressedFile);
     }
-    onClose();
   };
 
   if (!isOpen) {

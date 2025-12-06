@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import { formatNumber } from './utils/formatters';
 import {
   collection,
   getDocs,
@@ -303,7 +304,7 @@ export default function CreateAuctionPage() {
               const checked = isSelected(p.id);
               const displayPrice = (() => {
                 const n = Number(p.price);
-                return isNaN(n) ? p.price : n.toLocaleString();
+                return isNaN(n) ? p.price : formatNumber(n);
               })();
               return (
                 <label key={p.id} className={`picker-item ${checked ? 'active' : ''}`}>

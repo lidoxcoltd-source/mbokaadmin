@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { db, storage } from './firebaseConfig';
@@ -7,6 +7,7 @@ import { ref, uploadBytesResumable, getDownloadURL, uploadBytes } from 'firebase
 import ReactQuill from 'react-quill-new';
 import 'react-quill-new/dist/quill.snow.css';
 import './ProductForm.css';
+import { formatNumber } from './utils/formatters';
 import VariantDialog from './components/VariantDialog';
 import ImageEditorDialog from './components/ImageEditorDialog';
 import imageCompression from 'browser-image-compression';
@@ -63,8 +64,33 @@ function ProductForm() {
   const { user: currentUser } = useAuthContext();
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
   const [categoryDialogData, setCategoryDialogData] = useState(null);
+  const [formattedPrice, setFormattedPrice] = useState('');
+  const [formattedDiscount, setFormattedDiscount] = useState('');
+  const [formattedStock, setFormattedStock] = useState('');
+  const [formattedTransportFee, setFormattedTransportFee] = useState('');
+
+  const handleThousandSeparator = (value) => {
+    return formatNumber(value);
+  };
 
   const quillRef = useRef(null);
+
+  const makeStableId = (prefix, str, idx) => {
+    // Create a stable id based on the string content (URL or src). Avoid using index
+    // because index can change across renders and break drag ids.
+    if (!str) return `${prefix}_${idx ?? Date.now()}`;
+    let h = 0;
+    for (let i = 0; i < str.length; i++) {
+      h = ((h << 5) - h) + str.charCodeAt(i);
+      h |= 0;
+    }
+    return `${prefix}_${Math.abs(h).toString(36)}`;
+  };
+
+  const productImagesForVariantDialog = useMemo(() => 
+    [...existingImageUrls, ...newImages.map(f => f.src)],
+    [existingImageUrls, newImages]
+  );
 
   // Effect to process the image queue
   useEffect(() => {
@@ -75,8 +101,8 @@ function ProductForm() {
   }, [imageQueue, isImageEditorOpen]);
 
   const combinedImages = [
-    ...existingImageUrls.map(url => ({ type: 'existing', src: url })),
-    ...newImages.map(file => ({ type: 'new', src: URL.createObjectURL(file), fileObject: file }))
+    ...existingImageUrls.map((url) => ({ type: 'existing', src: url, id: makeStableId('existing', url) })),
+    ...newImages.map((n) => ({ type: 'new', src: n.src, fileObject: n.file, id: n.id || makeStableId('new', n.src) }))
   ];
 
   const handleDeleteImage = (indexToDelete, imageType) => {
@@ -85,7 +111,13 @@ function ProductForm() {
     } else {
       // For 'new' images, the index needs to be adjusted
       const adjustedIndex = indexToDelete - existingImageUrls.length;
-      setNewImages(prev => prev.filter((_, i) => i !== adjustedIndex));
+      setNewImages(prev => {
+        const removed = prev[adjustedIndex];
+        if (removed && removed.src) {
+          try { URL.revokeObjectURL(removed.src); } catch(e) { /* ignore */ }
+        }
+        return prev.filter((_, i) => i !== adjustedIndex);
+      });
     }
   };
   
@@ -102,7 +134,7 @@ function ProductForm() {
   
     const newNew = items
       .filter(item => item.type === 'new')
-      .map(item => item.fileObject);
+      .map(item => ({ file: item.fileObject, src: item.src, id: item.id }));
   
     setExistingImageUrls(newExisting);
     setNewImages(newNew);
@@ -170,6 +202,10 @@ function ProductForm() {
             price: data.price?.toString() || ''
           };
           setProduct(p => ({ ...p, ...sanitizedData }));
+          setFormattedPrice(handleThousandSeparator(data.price?.toString() || ''));
+          setFormattedDiscount(handleThousandSeparator(data.discount?.toString() || ''));
+          setFormattedStock(handleThousandSeparator(data.stock?.toString() || ''));
+          setFormattedTransportFee(handleThousandSeparator(data.transportFee?.toString() || ''));
           setHtmlDescription(data.htmlDescription || '');
           // Read images from 'images' first, then fallback to 'imageUrls'
           const images = data.images || data.imageUrls || [];
@@ -208,7 +244,36 @@ function ProductForm() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setProduct(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+    if (name === 'price') {
+      const rawValue = String(value).replace(/[^0-9.-]+/g, '');
+      if (!isNaN(rawValue)) {
+        setProduct(prev => ({ ...prev, [name]: rawValue }));
+        setFormattedPrice(handleThousandSeparator(rawValue));
+      } else if (value === '') {
+        setProduct(prev => ({ ...prev, [name]: '' }));
+        setFormattedPrice('');
+      }
+    } else if (name === 'discount') {
+      const rawValue = String(value).replace(/[^0-9.-]+/g, '');
+      if (!isNaN(rawValue) || rawValue === '') {
+        setProduct(prev => ({ ...prev, [name]: rawValue }));
+        setFormattedDiscount(handleThousandSeparator(rawValue));
+      }
+    } else if (name === 'transportFee') {
+      const rawValue = String(value).replace(/[^0-9.-]+/g, '');
+      if (!isNaN(rawValue) || rawValue === '') {
+        setProduct(prev => ({ ...prev, [name]: rawValue }));
+        setFormattedTransportFee(handleThousandSeparator(rawValue));
+      }
+    } else if (name === 'stock') {
+      const rawValue = String(value).replace(/[^0-9.-]+/g, '');
+      if (!isNaN(rawValue) || rawValue === '') {
+        setProduct(prev => ({ ...prev, [name]: rawValue }));
+        setFormattedStock(handleThousandSeparator(rawValue));
+      }
+    } else {
+      setProduct(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+    }
   };
 
   const handleCategoryChange = (e) => {
@@ -236,7 +301,8 @@ function ProductForm() {
   };
   
   const handleImageSave = (compressedFile) => {
-    setNewImages(prev => [...prev, compressedFile]);
+    const obj = { file: compressedFile, src: URL.createObjectURL(compressedFile), id: `${Date.now()}_${compressedFile.name}` };
+    setNewImages(prev => [...prev, obj]);
     // Dequeue the processed image and close the dialog
     setImageQueue(prev => prev.slice(1));
     setIsImageEditorOpen(false);
@@ -344,11 +410,12 @@ function ProductForm() {
       if (newImages.length > 0) {
         const uploadPromises = newImages.map(image => {
           return new Promise((resolve, reject) => {
-            const storageRef = ref(storage, `product_images/${Date.now()}_${image.name}`);
+            const file = image.file || image;
+            const storageRef = ref(storage, `product_images/${Date.now()}_${file.name}`);
             const metadata = {
-              contentType: image.type,
+              contentType: file.type,
             };
-            const uploadTask = uploadBytesResumable(storageRef, image, metadata);
+            const uploadTask = uploadBytesResumable(storageRef, file, metadata);
             uploadTask.on('state_changed',
               (snapshot) => {
                 const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
@@ -519,7 +586,7 @@ function ProductForm() {
     'video',
   ];
 
-  if ((loading && isEditMode) || categoriesLoading || tagsLoading) return <div className="loading-spinner">Loading...</div>;
+
 
   return (
     <div className="product-form-container">
@@ -565,11 +632,11 @@ function ProductForm() {
             <div className="form-row">
               <div className="form-group">
                 <label>Price *</label>
-                <input type="number" name="price" value={product.price} onChange={handleChange} required />
+                <input type="text" name="price" value={formattedPrice} onChange={handleChange} required />
               </div>
               <div className="form-group">
                 <label>Discount (%)</label>
-                <input type="number" name="discount" value={product.discount} onChange={handleChange} />
+                <input type="text" name="discount" value={formattedDiscount} onChange={handleChange} />
               </div>
             </div>
               <div className="form-group">
@@ -581,11 +648,11 @@ function ProductForm() {
             <div className="form-row">
               <div className="form-group">
                 <label>Stock *</label>
-                <input type="number" name="stock" value={product.stock} onChange={handleChange} required />
+                <input type="text" name="stock" value={formattedStock} onChange={handleChange} required />
               </div>
               <div className="form-group">
                 <label>Transport Fee</label>
-                <input type="number" name="transportFee" value={product.transportFee} onChange={handleChange} />
+                <input type="text" name="transportFee" value={formattedTransportFee} onChange={handleChange} />
               </div>
             </div>
           </div>
@@ -680,7 +747,7 @@ function ProductForm() {
                   {(provided) => (
                     <div className="image-previews" {...provided.droppableProps} ref={provided.innerRef}>
                       {combinedImages.map((img, i) => (
-                        <Draggable key={img.src} draggableId={img.src} index={i}>
+                        <Draggable key={img.id} draggableId={img.id} index={i}>
                           {(provided, snapshot) => (
                             <div
                               ref={provided.innerRef}
@@ -766,8 +833,7 @@ function ProductForm() {
                       {(() => {
                         const raw = variant.price != null && variant.price !== '' ? Number(variant.price) : 0;
                         if (!Number.isFinite(raw)) return null;
-                        const isInt = Math.floor(raw) === raw;
-                        const display = isInt ? String(raw) : raw.toFixed(2);
+                        const display = formatNumber(raw);
                         return <span className="variant-price">• Price: {display}</span>;
                       })()}
                     </div>
@@ -794,7 +860,7 @@ function ProductForm() {
         onClose={closeVariantDialog}
         onSave={handleSaveVariant}
         variant={editingVariant}
-        productImages={[...existingImageUrls, ...newImages.map(f => URL.createObjectURL(f))]}
+        productImages={productImagesForVariantDialog}
       />
 
       <ImageEditorDialog

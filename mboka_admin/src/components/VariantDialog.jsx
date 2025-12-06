@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import './VariantDialog.css';
 import { FiUpload, FiTrash2 } from 'react-icons/fi';
+import ImageEditorDialog from './ImageEditorDialog';
 
 function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] }) {
   const firstInputRef = useRef(null);
@@ -10,9 +11,13 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
   const [value, setValue] = useState('');
   const [stock, setStock] = useState('');
   const [price, setPrice] = useState('0');
+    const [formattedPrice, setFormattedPrice] = useState('0');
   const [others, setOthers] = useState('');
   const [image, setImage] = useState(null); // Can be a URL string or a File object
   const [imagePreview, setImagePreview] = useState('');
+
+  const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
+  const [imageToCompress, setImageToCompress] = useState(null);
 
   useEffect(() => {
     if (variant) {
@@ -22,6 +27,7 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
       setStock(variant.stock?.toString() || '');
       setOthers(variant.others || '');
       setPrice(variant.price != null ? String(variant.price) : '0');
+        setFormattedPrice(formatNumber(variant.price != null ? Number(variant.price) : 0));
       setImage(variant.image || null);
     } else {
       // Reset for new variant
@@ -31,6 +37,7 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
       setOthers('');
       setPrice('0');
       setImage(null);
+      setFormattedPrice('0');
     }
   }, [variant]);
 
@@ -76,94 +83,116 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      setImage(file);
-    }
+    if (!file) return;
+    setImageToCompress(file);
+    setIsImageEditorOpen(true);
+  };
+
+  const handleImageSaveFromEditor = (compressedFile) => {
+    setImage(compressedFile);
+    setIsImageEditorOpen(false);
+    setImageToCompress(null);
   };
 
   const removeImage = () => {
     setImage(null);
   };
 
-  const dialog = (
-    <div className="variant-dialog-overlay" role="dialog" aria-modal="true">
-      <div className="variant-dialog">
-        <h2>{variant ? 'Edit Variant' : 'Add Variant'}</h2>
-        <div className="form-group">
-          <label>Type (e.g., Rangi)</label>
-          <input ref={firstInputRef} type="text" value={type} onChange={(e) => setType(e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label>Value (e.g., Red)</label>
-          <input type="text" value={value} onChange={(e) => setValue(e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label>Stock</label>
-          <input type="number" value={stock} onChange={(e) => setStock(e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label>Price (Tsh) — increments of 100</label>
-          <input type="number" step="100" min="0" value={price} onChange={(e) => setPrice(e.target.value)} />
-        </div>
-        <div className="form-group">
-          <label>Others</label>
-          <input type="text" value={others} onChange={(e) => setOthers(e.target.value)} />
-        </div>
-
-        <div className="form-group">
-          <label>Variant Image</label>
-          <div className="variant-image-area">
-            {imagePreview ? (
-              <div className="variant-image-preview">
-                <img src={imagePreview} alt="Variant" />
-                <button onClick={removeImage} className="remove-image-btn" aria-label="Remove Image">
-                  <FiTrash2 />
-                </button>
-              </div>
-            ) : (
-              <div className="variant-image-upload" onClick={() => fileInputRef.current?.click()}>
-                <FiUpload />
-                <span>Upload Image</span>
-              </div>
-            )}
+  const dialogContent = (
+    <>
+      <div className="variant-dialog-overlay" role="dialog" aria-modal="true" onClick={onClose}>
+        <div className="variant-dialog" onClick={(e) => e.stopPropagation()}>
+          <h2>{variant ? 'Edit Variant' : 'Add Variant'}</h2>
+          <div className="form-group">
+            <label>Type (e.g., Rangi)</label>
+            <input ref={firstInputRef} type="text" value={type} onChange={(e) => setType(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Value (e.g., Red)</label>
+            <input type="text" value={value} onChange={(e) => setValue(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Stock</label>
+            <input type="number" value={stock} onChange={(e) => setStock(e.target.value)} />
+          </div>
+          <div className="form-group">
+            <label>Price (Tsh) — increments of 100</label>
             <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              accept="image/*"
-              style={{ display: 'none' }}
+              type="text"
+              value={formattedPrice}
+              onChange={(e) => {
+                const raw = String(e.target.value).replace(/[^0-9.-]+/g, '');
+                setPrice(raw);
+                setFormattedPrice(formatNumber(raw));
+              }}
             />
           </div>
-        </div>
-        
-        {productImages.length > 0 && (
           <div className="form-group">
-            <label>Or select from existing product images</label>
-            <div className="variant-image-selector">
-              {productImages.map((imgUrl, idx) => (
-                <img
-                  key={idx}
-                  src={imgUrl}
-                  alt={`Product image ${idx + 1}`}
-                  className={`variant-image-option ${image === imgUrl ? 'selected' : ''}`}
-                  onClick={() => setImage(imgUrl)}
-                  onKeyDown={(e) => e.key === 'Enter' && setImage(imgUrl)}
-                  tabIndex={0}
-                />
-              ))}
+            <label>Others</label>
+            <input type="text" value={others} onChange={(e) => setOthers(e.target.value)} />
+          </div>
+
+          <div className="form-group">
+            <label>Variant Image</label>
+            <div className="variant-image-area">
+              {imagePreview ? (
+                <div className="variant-image-preview">
+                  <img src={imagePreview} alt="Variant" />
+                  <button onClick={removeImage} className="remove-image-btn" aria-label="Remove Image">
+                    <FiTrash2 />
+                  </button>
+                </div>
+              ) : (
+                <div className="variant-image-upload" onClick={() => fileInputRef.current?.click()}>
+                  <FiUpload />
+                  <span>Upload Image</span>
+                </div>
+              )}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                accept="image/*"
+                style={{ display: 'none' }}
+              />
             </div>
           </div>
-        )}
+          
+          {productImages.length > 0 && (
+            <div className="form-group">
+              <label>Or select from existing product images</label>
+              <div className="variant-image-selector">
+                {productImages.map((imgUrl, idx) => (
+                  <img
+                    key={idx}
+                    src={imgUrl}
+                    alt={`Product image ${idx + 1}`}
+                    className={`variant-image-option ${image === imgUrl ? 'selected' : ''}`}
+                    onClick={() => setImage(imgUrl)}
+                    onKeyDown={(e) => e.key === 'Enter' && setImage(imgUrl)}
+                    tabIndex={0}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
 
-        <div className="dialog-actions">
-          <button onClick={onClose} className="btn-cancel">Cancel</button>
-          <button onClick={handleSave} className="btn-save">Save</button>
+          <div className="dialog-actions">
+            <button onClick={onClose} className="btn-cancel">Cancel</button>
+            <button onClick={handleSave} className="btn-save">Save</button>
+          </div>
         </div>
       </div>
-    </div>
+      <ImageEditorDialog
+        isOpen={isImageEditorOpen}
+        onClose={() => setIsImageEditorOpen(false)}
+        onSave={handleImageSaveFromEditor}
+        file={imageToCompress}
+      />
+    </>
   );
 
-  return createPortal(dialog, document.body);
+  return createPortal(dialogContent, document.body);
 }
 
 export default VariantDialog;

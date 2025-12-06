@@ -3,6 +3,7 @@ import { db } from './firebaseConfig';
 import { collection, query, where, orderBy, getDocs, doc, deleteDoc } from 'firebase/firestore';
 import { FiPackage, FiSearch, FiEdit, FiTrash2, FiCheckCircle, FiXCircle, FiClock, FiDollarSign, FiMapPin, FiPhone, FiPlus, FiExternalLink, FiUser } from 'react-icons/fi';
 import './SellerDashboard.css';
+import { formatNumber } from './utils/formatters';
 
 function SellerDashboard() {
   const [submissions, setSubmissions] = useState([]);
@@ -235,7 +236,7 @@ function SellerDashboard() {
                 <div className="content-row">
                   <div className="info-item">
                     <FiDollarSign />
-                    <span>TSH {submission.price?.toLocaleString()}</span>
+                    <span>TSH {formatNumber(submission.price || 0)}</span>
                   </div>
                   <div className="info-item">
                     <FiPackage />
