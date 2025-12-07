@@ -38,6 +38,7 @@ function ManageProducts() {
   const [categories, setCategories] = useState([]);
   const [shops, setShops] = useState([]);
   const [showBulkImport, setShowBulkImport] = useState(false);
+  const [sortOrder, setSortOrder] = useState('none'); // 'none' | 'asc' | 'desc'
 
   const navigate = useNavigate();
   const debouncedSearchTerm = useDebounce(searchTerm, 500);
@@ -55,23 +56,43 @@ function ManageProducts() {
 
     // If we have search AND other filters, we need to fetch all and filter client-side
     const hasOtherFilters = statusFilter !== 'all' || categoryFilter !== 'all' || stockFilter !== 'all' || shopFilter !== 'all';
+    // Build query according to requested sort order and search
+    const isSortingByName = sortOrder === 'asc' || sortOrder === 'desc';
 
     if (search && !hasOtherFilters) {
       // Server-side search only when no other filters
-      q = query(
-        collection(db, 'products'),
-        orderBy('name_lowercase'),
-        where('name_lowercase', '>=', search),
-        where('name_lowercase', '<=', search + '\uf8ff'),
-        limit(15)
-      );
+      if (isSortingByName) {
+        q = query(
+          collection(db, 'products'),
+          orderBy('name_lowercase', sortOrder),
+          where('name_lowercase', '>=', search),
+          where('name_lowercase', '<=', search + '\uf8ff'),
+          limit(15)
+        );
+      } else {
+        q = query(
+          collection(db, 'products'),
+          orderBy('name_lowercase'),
+          where('name_lowercase', '>=', search),
+          where('name_lowercase', '<=', search + '\uf8ff'),
+          limit(15)
+        );
+      }
     } else {
       // Base query for all other cases
-      q = query(
-        collection(db, 'products'),
-        orderBy('timestamp', 'desc'),
-        limit(15)
-      );
+      if (isSortingByName) {
+        q = query(
+          collection(db, 'products'),
+          orderBy('name_lowercase', sortOrder),
+          limit(15)
+        );
+      } else {
+        q = query(
+          collection(db, 'products'),
+          orderBy('timestamp', 'desc'),
+          limit(15)
+        );
+      }
     }
 
     // Apply status filter
@@ -130,14 +151,14 @@ function ManageProducts() {
     } finally {
       setIsLoading(false);
     }
-  }, [hasMore, statusFilter, categoryFilter, stockFilter]);
+  }, [hasMore, statusFilter, categoryFilter, stockFilter, shopFilter, sortOrder]);
 
   useEffect(() => {
     setProducts([]);
     setLastDoc(null);
     setHasMore(true);
     fetchProducts(debouncedSearchTerm.toLowerCase(), null);
-  }, [debouncedSearchTerm]);
+  }, [debouncedSearchTerm, sortOrder]);
 
   useEffect(() => {
     // Reset pagination when filters change
@@ -145,7 +166,7 @@ function ManageProducts() {
     setLastDoc(null);
     setHasMore(true);
     fetchProducts(debouncedSearchTerm.toLowerCase(), null);
-  }, [statusFilter, categoryFilter, stockFilter, shopFilter]);
+  }, [statusFilter, categoryFilter, stockFilter, shopFilter, sortOrder]);
 
   const fetchCategories = async () => {
     try {
@@ -263,6 +284,14 @@ function ManageProducts() {
     }
   };
 
+  const toggleSortOrder = () => {
+    // cycle none -> asc -> desc -> none
+    setProducts([]);
+    setLastDoc(null);
+    setHasMore(true);
+    setSortOrder(prev => (prev === 'none' ? 'asc' : prev === 'asc' ? 'desc' : 'none'));
+  };
+
   return (
     <div className="manage-products-page">
       <header className="page-header">
@@ -333,6 +362,17 @@ function ManageProducts() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+          <div className="sort-group">
+            <label style={{ marginRight: 8 }}>Sort:</label>
+            <button
+              className="btn-secondary"
+              onClick={toggleSortOrder}
+              aria-pressed={sortOrder !== 'none'}
+              title={sortOrder === 'none' ? 'Sort by name (none)' : sortOrder === 'asc' ? 'Sort by name ascending' : 'Sort by name descending'}
+            >
+              {sortOrder === 'asc' ? 'Name ▲' : sortOrder === 'desc' ? 'Name ▼' : 'Name'}
+            </button>
+          </div>
           <button className="btn-secondary" onClick={() => setShowBulkImport(true)}>
             <FiUpload /> Bulk Import
           </button>
@@ -348,7 +388,15 @@ function ManageProducts() {
             <thead>
               <tr>
                 <th className="col-image">Image</th>
-                <th>Name</th>
+                <th
+                  className="sortable"
+                  role="button"
+                  tabIndex={0}
+                  onClick={toggleSortOrder}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { toggleSortOrder(); } }}
+                >
+                  Name {sortOrder === 'asc' ? '▲' : sortOrder === 'desc' ? '▼' : ''}
+                </th>
                 <th>Category</th>
                 <th>Shop</th>
                 <th>Price</th>

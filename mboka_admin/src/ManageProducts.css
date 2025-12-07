@@ -304,3 +304,45 @@ input:checked + .slider:before {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(23, 162, 184, 0.3);
 }
+
+/* Make product panel fit the viewport and allow the table to scroll inside */
+.manage-products-page .panel {
+  /* Reserve space for header and padding; tweak as needed */
+  min-height: calc(100vh - 140px);
+  display: flex;
+  flex-direction: column;
+}
+
+.manage-products-page .panel .panel-body {
+  /* Allow the panel body to grow and scroll while header/actions remain fixed */
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 0; /* table container already uses its own padding mechanics */
+}
+
+.manage-products-page .panel .panel-body.scroll-x {
+  padding: 1rem; /* keep some inner spacing when scroll-x is present */
+}
+
+/* Ensure the table fits horizontally and uses available height */
+.manage-products-page .product-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.manage-products-page .product-table tbody tr td {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sortable {
+  cursor: pointer;
+}
+
+.sort-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: 0.5rem;
+}
