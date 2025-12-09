@@ -103,7 +103,7 @@ function ManageProducts() {
 
     // Apply category filter
     if (categoryFilter !== 'all') {
-      q = query(q, where('category', '==', categoryFilter));
+      q = query(q, where('categoryName', '==', categoryFilter));
     }
 
     // Apply stock filter
@@ -202,6 +202,9 @@ function ManageProducts() {
 
   useEffect(() => {
     fetchCategories();
+  }, []);
+
+  useEffect(() => {
     fetchShops();
   }, [products]); // Re-fetch shops when products change
 
@@ -383,13 +386,13 @@ function ManageProducts() {
       </header>
 
       <div className="panel">
-        <div className="panel-body scroll-x">
+        <div className="panel-body">
           <table className="table product-table">
             <thead>
               <tr>
                 <th className="col-image">Image</th>
                 <th
-                  className="sortable"
+                  className="sortable col-name"
                   role="button"
                   tabIndex={0}
                   onClick={toggleSortOrder}
@@ -397,12 +400,12 @@ function ManageProducts() {
                 >
                   Name {sortOrder === 'asc' ? '▲' : sortOrder === 'desc' ? '▼' : ''}
                 </th>
-                <th>Category</th>
-                <th>Shop</th>
-                <th>Price</th>
-                <th>Stock</th>
-                <th>Status</th>
+                <th className="col-category">Category</th>
                 <th className="col-actions">Actions</th>
+                <th className="col-shop">Shop</th>
+                <th className="col-price">Price</th>
+                <th className="col-stock">Stock</th>
+                <th className="col-status">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -422,31 +425,7 @@ function ManageProducts() {
                       />
                     </td>
                     <td className="bold">{product.name || '—'}</td>
-                    <td>{product.category || '—'}</td>
-                    <td>{product.shopName || 'Admin'}</td>
-                    <td>{typeof product.price === 'number' ? priceFmt.format(product.price) : '—'}</td>
-                    <td>{product.stock ?? '—'}</td>
-                    <td>
-                      <label
-                        style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-                        title="Toggle Active"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={!!product.isActive}
-                          onChange={() => toggleActive(p.id, product.isActive)}
-                          disabled={updatingActiveId === p.id}
-                          style={{ cursor: 'pointer' }}
-                        />
-                        <span className={`status-badge ${product.isActive ? 'status-delivered' : 'status-cancelled'}`}>
-                          {updatingActiveId === p.id
-                            ? 'Updating...'
-                            : product.isActive
-                              ? 'Active'
-                              : 'Inactive'}
-                        </span>
-                      </label>
-                    </td>
+                    <td>{product.categoryName || '—'}</td>
                     <td className="col-actions">
                       <div className="action-buttons">
                         <button
@@ -473,6 +452,30 @@ function ManageProducts() {
                           {isDeleting === p.id ? <FiLoader className="spin" /> : <FiTrash2 />}
                         </button>
                       </div>
+                    </td>
+                    <td>{product.shopName || 'Admin'}</td>
+                    <td>{typeof product.price === 'number' ? priceFmt.format(product.price) : '—'}</td>
+                    <td>{product.stock ?? '—'}</td>
+                    <td>
+                      <label
+                        style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
+                        title="Toggle Active"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={!!product.isActive}
+                          onChange={() => toggleActive(p.id, product.isActive)}
+                          disabled={updatingActiveId === p.id}
+                          style={{ cursor: 'pointer' }}
+                        />
+                        <span className={`status-badge ${product.isActive ? 'status-delivered' : 'status-cancelled'}`}>
+                          {updatingActiveId === p.id
+                            ? 'Updating...'
+                            : product.isActive
+                              ? 'Active'
+                              : 'Inactive'}
+                        </span>
+                      </label>
                     </td>
                   </tr>
                 );

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import './VariantDialog.css';
 import { FiUpload, FiTrash2 } from 'react-icons/fi';
 import ImageEditorDialog from './ImageEditorDialog';
+import { formatNumber } from '../utils/formatters';
 
 function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] }) {
   const firstInputRef = useRef(null);
@@ -21,13 +22,21 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
 
   useEffect(() => {
     if (variant) {
-      const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price' && k !== 'image');
+      // Find a sensible property to use as the variant 'type' (e.g., color, size, storage)
+      const excluded = new Set(['stock', 'others', 'price', 'image']);
+      const candidateKeys = Object.keys(variant).filter(k => !excluded.has(k));
+      // Prefer short string properties to avoid picking long product descriptions
+      let typeKey = candidateKeys.find(k => typeof variant[k] === 'string' && variant[k].length > 0 && variant[k].length < 200);
+      if (!typeKey) typeKey = candidateKeys[0] || 'option';
       setType(typeKey || '');
-      setValue(variant[typeKey] || '');
+      const fallbackValue = variant.value || variant.name || variant.label || '';
+      const chosenValue = (typeKey && variant[typeKey] != null) ? variant[typeKey] : fallbackValue;
+      // Avoid assigning very long strings into the value field (likely a description)
+      setValue(typeof chosenValue === 'string' && chosenValue.length > 1000 ? '' : chosenValue || '');
       setStock(variant.stock?.toString() || '');
       setOthers(variant.others || '');
       setPrice(variant.price != null ? String(variant.price) : '0');
-        setFormattedPrice(formatNumber(variant.price != null ? Number(variant.price) : 0));
+      setFormattedPrice(formatNumber(variant.price != null ? Number(variant.price) : 0));
       setImage(variant.image || null);
     } else {
       // Reset for new variant

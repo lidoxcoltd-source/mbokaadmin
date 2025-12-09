@@ -30,6 +30,10 @@ function ProductForm() {
     discount: '',
     stock: '',
     transportFee: '',
+    transportFeeLocal: '',
+    transportFeeOther: '',
+    deliveryTimeOther: '',
+    availability: 'both',
     location: '',
     shopName: '',
     shopPhone: '',
@@ -68,6 +72,9 @@ function ProductForm() {
   const [formattedDiscount, setFormattedDiscount] = useState('');
   const [formattedStock, setFormattedStock] = useState('');
   const [formattedTransportFee, setFormattedTransportFee] = useState('');
+  const [formattedTransportFeeLocal, setFormattedTransportFeeLocal] = useState('');
+  const [formattedTransportFeeOther, setFormattedTransportFeeOther] = useState('');
+  
 
   const handleThousandSeparator = (value) => {
     return formatNumber(value);
@@ -205,7 +212,19 @@ function ProductForm() {
           setFormattedPrice(handleThousandSeparator(data.price?.toString() || ''));
           setFormattedDiscount(handleThousandSeparator(data.discount?.toString() || ''));
           setFormattedStock(handleThousandSeparator(data.stock?.toString() || ''));
+          // Backwards compatibility: if product stored a single transportFee, map it to both local/other
+          const tfLocal = data.transportFeeLocal ?? data.transportFee ?? '';
+          const tfOther = data.transportFeeOther ?? data.transportFee ?? '';
           setFormattedTransportFee(handleThousandSeparator(data.transportFee?.toString() || ''));
+          setFormattedTransportFeeLocal(handleThousandSeparator(tfLocal?.toString() || ''));
+          setFormattedTransportFeeOther(handleThousandSeparator(tfOther?.toString() || ''));
+          setProduct(p => ({
+            ...p,
+            transportFeeLocal: tfLocal?.toString() || '',
+            transportFeeOther: tfOther?.toString() || '',
+            availability: data.availability || 'both',
+            deliveryTimeOther: data.deliveryTimeOther || ''
+          }));
           setHtmlDescription(data.htmlDescription || '');
           // Read images from 'images' first, then fallback to 'imageUrls'
           const images = data.images || data.imageUrls || [];
@@ -264,6 +283,18 @@ function ProductForm() {
       if (!isNaN(rawValue) || rawValue === '') {
         setProduct(prev => ({ ...prev, [name]: rawValue }));
         setFormattedTransportFee(handleThousandSeparator(rawValue));
+      }
+    } else if (name === 'transportFeeLocal') {
+      const rawValue = String(value).replace(/[^0-9.-]+/g, '');
+      if (!isNaN(rawValue) || rawValue === '') {
+        setProduct(prev => ({ ...prev, transportFeeLocal: rawValue }));
+        setFormattedTransportFeeLocal(handleThousandSeparator(rawValue));
+      }
+    } else if (name === 'transportFeeOther') {
+      const rawValue = String(value).replace(/[^0-9.-]+/g, '');
+      if (!isNaN(rawValue) || rawValue === '') {
+        setProduct(prev => ({ ...prev, transportFeeOther: rawValue }));
+        setFormattedTransportFeeOther(handleThousandSeparator(rawValue));
       }
     } else if (name === 'stock') {
       const rawValue = String(value).replace(/[^0-9.-]+/g, '');
@@ -442,7 +473,11 @@ function ProductForm() {
           stock: parseInt(product.stock, 10) || 0,
           discount: parseFloat(product.discount) || 0,
           htmlDescription,
-          transportFee: parseFloat(product.transportFee) || 0,
+          transportFeeLocal: parseFloat(product.transportFeeLocal) || parseFloat(product.transportFee) || 0,
+          transportFeeOther: parseFloat(product.transportFeeOther) || parseFloat(product.transportFee) || 0,
+          // keep legacy field for compatibility
+          transportFee: parseFloat(product.transportFeeLocal) || parseFloat(product.transportFeeOther) || parseFloat(product.transportFee) || 0,
+          deliveryTimeOther: product.deliveryTimeOther || '',
           globe: product.globe ?? true,
           sold: product.sold ?? 0,
           rating: product.rating ?? 4.5,
@@ -461,7 +496,11 @@ function ProductForm() {
           price: parseFloat(product.price) || 0,
           stock: parseInt(product.stock, 10) || 0,
           discount: parseFloat(product.discount) || 0,
-          transportFee: parseFloat(product.transportFee) || 0,
+          transportFeeLocal: parseFloat(product.transportFeeLocal) || parseFloat(product.transportFee) || 0,
+          transportFeeOther: parseFloat(product.transportFeeOther) || parseFloat(product.transportFee) || 0,
+          // keep legacy field for compatibility
+          transportFee: parseFloat(product.transportFeeLocal) || parseFloat(product.transportFeeOther) || parseFloat(product.transportFee) || 0,
+          deliveryTimeOther: product.deliveryTimeOther || '',
           htmlDescription,
           // Write to both fields for cross-app compatibility
           imageUrls: finalImageUrls,
@@ -651,8 +690,31 @@ function ProductForm() {
                 <input type="text" name="stock" value={formattedStock} onChange={handleChange} required />
               </div>
               <div className="form-group">
-                <label>Transport Fee</label>
-                <input type="text" name="transportFee" value={formattedTransportFee} onChange={handleChange} />
+                <label>Availability</label>
+                <select name="availability" value={product.availability} onChange={handleChange}>
+                  <option value="both">Both (local & other)</option>
+                  <option value="local">Local only</option>
+                  <option value="other">Other locations</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Transport Fee (Local)</label>
+                <input type="text" name="transportFeeLocal" value={formattedTransportFeeLocal} onChange={handleChange} required={product.availability === 'local'} />
+              </div>
+              <div className="form-group">
+                <label>Transport Fee (Other)</label>
+                <input type="text" name="transportFeeOther" value={formattedTransportFeeOther} onChange={handleChange} required={product.availability === 'other'} />
+              </div>
+              <div className="form-group">
+                <label>Delivery Time (Other)</label>
+                <input
+                  type="text"
+                  name="deliveryTimeOther"
+                  value={product.deliveryTimeOther || ''}
+                  onChange={handleChange}
+                  placeholder="e.g. 2-3 days or 48 hours"
+                  required={product.availability === 'other'}
+                />
               </div>
             </div>
           </div>

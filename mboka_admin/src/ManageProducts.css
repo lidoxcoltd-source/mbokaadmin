@@ -331,7 +331,6 @@ input:checked + .slider:before {
 }
 
 .manage-products-page .product-table tbody tr td {
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -345,4 +344,30 @@ input:checked + .slider:before {
   align-items: center;
   gap: 0.5rem;
   margin-left: 0.5rem;
+}
+
+/* Column width adjustments */
+.product-table .col-image {
+  width: 70px;
+}
+.product-table .col-name {
+  width: 30%;
+}
+.product-table .col-category {
+  width: 15%;
+}
+.product-table .col-actions {
+  width: 120px;
+}
+.product-table .col-shop {
+  width: 15%;
+}
+.product-table .col-price {
+  width: 8%;
+}
+.product-table .col-stock {
+  width: 7%;
+}
+.product-table .col-status {
+  width: 10%;
 }
