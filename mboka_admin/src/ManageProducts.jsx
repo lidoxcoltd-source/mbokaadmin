@@ -103,7 +103,7 @@ function ManageProducts() {
 
     // Apply category filter
     if (categoryFilter !== 'all') {
-      q = query(q, where('categoryName', '==', categoryFilter));
+      q = query(q, where('category', '==', categoryFilter));
     }
 
     // Apply stock filter
