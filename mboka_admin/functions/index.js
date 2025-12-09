@@ -1,4 +1,4 @@
-const { onRequest } = require('firebase-functions/v2/https');
+const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const express = require('express');
 const cors = require('cors');
@@ -122,4 +122,4 @@ app.post('/sendNotificationBroadcast', async (req, res) => {
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
-exports.api = onRequest({ region: 'us-central1' }, app);
+exports.api = functions.region('us-central1').https.onRequest(app);
