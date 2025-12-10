@@ -198,17 +198,38 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
             <div className="form-group">
               <label>Or select from existing product images</label>
               <div className="variant-image-selector">
-                {productImages.map((imgUrl, idx) => (
-                  <img
-                    key={idx}
-                    src={imgUrl}
-                    alt={`Product image ${idx + 1}`}
-                    className={`variant-image-option ${image === imgUrl ? 'selected' : ''}`}
-                    onClick={() => setImage(imgUrl)}
-                    onKeyDown={(e) => e.key === 'Enter' && setImage(imgUrl)}
-                    tabIndex={0}
-                  />
-                ))}
+                {productImages.filter(img => img != null).map((imgObj, idx) => {
+                  const imgSrc = typeof imgObj === 'string' ? imgObj : imgObj?.src;
+                  const isSelected = typeof image === 'object' && image?.type === 'file' 
+                    ? image.src === imgSrc 
+                    : image === imgSrc;
+                  return (
+                    <img
+                      key={idx}
+                      src={imgSrc}
+                      alt={`Product image ${idx + 1}`}
+                      className={`variant-image-option ${isSelected ? 'selected' : ''}`}
+                      onClick={() => {
+                        // If it's a file object with a File, use that; otherwise use the URL string
+                        if (typeof imgObj === 'object' && imgObj?.type === 'file' && imgObj?.file) {
+                          setImage(imgObj.file);
+                        } else {
+                          setImage(imgSrc);
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          if (typeof imgObj === 'object' && imgObj?.type === 'file' && imgObj?.file) {
+                            setImage(imgObj.file);
+                          } else {
+                            setImage(imgSrc);
+                          }
+                        }
+                      }}
+                      tabIndex={0}
+                    />
+                  );
+                })}
               </div>
             </div>
           )}

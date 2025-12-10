@@ -1,123 +1,307 @@
 .image-editor-dialog-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background-color: rgba(0, 0, 0, 0.6);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-  }
-  
-  .image-editor-dialog {
-    background: white;
-    padding: 2rem;
-    border-radius: 8px;
-    width: 90%;
-    max-width: 500px;
-    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-  }
-  
-  .image-editor-dialog h2 {
-    margin-top: 0;
-  }
-  
-  .image-preview {
-    width: 100%;
-    max-height: 300px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    background: #f0f0f0;
-    border-radius: 4px;
-    overflow: hidden;
-  }
-  
-  .image-preview img {
-    max-width: 100%;
-    max-height: 300px;
-    object-fit: contain;
-  }
-  
-  .compression-details p {
-    margin: 0.5rem 0;
-    font-weight: bold;
-  }
-  
-  .options-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    margin-top: 1rem;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 1rem;
-  }
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(33, 37, 41, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
 
-  .options-list h3 {
-    margin: 0 0 10px;
-    font-size: 1rem;
-  }
-  
-  .option-item {
-    display: flex;
-    justify-content: space-between;
-    padding: 0.75rem;
-    border: 1px solid #ddd;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: background-color 0.2s, border-color 0.2s;
-  }
-  
-  .option-item:hover {
-    background-color: #f5f5f5;
-  }
-  
-  .option-item.selected {
-    background-color: #e0eafc;
-    border-color: #3b82f6;
-    font-weight: bold;
-  }
-  
-  .option-name {
-    color: #333;
-  }
-  
-  .option-size {
-    color: #007bff;
-  }
-  
-  .dialog-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 1rem;
-    margin-top: 1rem;
-  }
-  
-  .btn-primary, .btn-secondary {
-    padding: 0.5rem 1rem;
-    border-radius: 4px;
-    border: none;
-    cursor: pointer;
-    font-size: 1rem;
-  }
-  
-  .btn-primary {
-    background-color: #007bff;
-    color: white;
-  }
-  .btn-primary:disabled {
-    background-color: #a0cfff;
-    cursor: not-allowed;
-  }
-  
-  .btn-secondary {
-    background-color: #6c757d;
-    color: white;
-  }
+.image-editor-dialog {
+  background: var(--surface-color);
+  padding: 1.25rem;
+  border-radius: var(--radius-lg);
+  width: 92%;
+  max-width: 900px;
+  max-height: 90vh;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+.image-editor-dialog h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.image-editor-dialog .dialog-subtitle {
+  margin: 0.1rem 0 0 0;
+  color: var(--muted-text-color);
+  font-size: 0.8rem;
+}
+
+.image-preview {
+  width: 100%;
+  height: 240px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--bg-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.image-preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.compression-details p {
+  margin: 0.15rem 0;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--muted-text-color);
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+  border-radius: var(--radius-md);
+  padding: 0.5rem;
+  background: var(--bg-color);
+  max-height: 150px;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+}
+
+.options-list h3 {
+  margin: 0 0 6px 0;
+  font-size: 0.9rem;
+  color: var(--text-color);
+}
+
+.option-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0.6rem;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background-color 0.15s;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.option-item:hover { 
+  background-color: var(--border-color);
+  transform: translateY(-1px); 
+}
+
+.option-item.selected {
+  background: rgba(var(--color-primary-rgb), 0.1);
+  border-left: 3px solid var(--color-primary);
+  font-weight: 600;
+}
+
+.option-name { 
+  color: var(--text-color); 
+}
+
+.option-size { 
+  color: var(--color-primary); 
+  font-weight: 600; 
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.dialog-actions .left-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.btn-primary, .btn-secondary {
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: white;
+  transition: background-color 0.2s;
+}
+
+.btn-primary:hover {
+  background: #0056b3;
+}
+
+.btn-primary:disabled { 
+  opacity: 0.6; 
+  cursor: not-allowed; 
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--text-color);
+  border: 1px solid var(--border-color);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.btn-secondary:hover {
+  background: var(--bg-color);
+}
+
+/* Editor layout */
+.image-editor-main {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-controls {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+  max-height: 500px;
+  padding-right: 0.25rem;
+}
+
+.editor-controls label {
+  color: var(--text-color);
+  font-size: 0.9rem;
+  margin-bottom: 0.25rem;
+}
+
+.editor-controls input[type="checkbox"] {
+  margin-right: 0.4rem;
+}
+
+/* make controls visually grouped */
+.editor-controls > * {
+  background: var(--bg-color);
+  padding: 0.5rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.editor-controls label {
+  color: var(--text-color);
+  font-size: 0.9rem;
+}
+
+.control-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.control-row label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.8rem;
+  flex: 1;
+}
+
+.control-row input[type="range"] {
+  flex: 1;
+}
+
+/* Drag crop interface */
+.drag-crop-container {
+  position: relative;
+  width: 100%;
+  height: 240px;
+  background: var(--bg-color);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 0;
+  user-select: none;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+.crop-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Aspect ratio preset buttons */
+.aspect-ratio-buttons {
+  margin-bottom: 0;
+  padding: 0.5rem;
+  background: var(--bg-color);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+}
+
+.aspect-ratio-buttons label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--text-color);
+}
+
+.ratio-buttons {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.ratio-btn {
+  flex: 0 1 auto;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-color);
+  background: var(--surface-color);
+  color: var(--text-color);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+
+.ratio-btn:hover {
+  background: var(--bg-color);
+}
+
+.ratio-btn.active {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+
+@media (max-width: 720px) {
+  .image-editor-main { flex-direction: column; }
+  .image-preview { width: 100%; height: 200px; }
+  .image-editor-dialog { padding: 1rem; max-height: 95vh; }
+  .drag-crop-container { height: 200px; }
+  .editor-controls { max-height: 450px; }
+}
+
   

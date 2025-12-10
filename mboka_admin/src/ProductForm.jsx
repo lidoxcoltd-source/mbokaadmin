@@ -61,6 +61,7 @@ function ProductForm() {
   const [imageQueue, setImageQueue] = useState([]);
   const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
   const [editingImageFile, setEditingImageFile] = useState(null);
+  const [editingImageTarget, setEditingImageTarget] = useState(null); // {type:'existing'|'new', index}
 
   const [allCategories, categoriesLoading] = useCollectionData('categories');
   const [tagsData, tagsLoading] = useCollectionData('settings');
@@ -95,17 +96,17 @@ function ProductForm() {
   };
 
   const productImagesForVariantDialog = useMemo(() => [
-    ...existingImageUrls,
-    ...newImages.map(f => f.src)
+    ...existingImageUrls.map(url => ({ src: url, type: 'url' })),
+    ...newImages.map(f => ({ src: f.src, type: 'file', file: f.file }))
   ], [existingImageUrls, newImages]);
 
   // Effect to process the image queue
   useEffect(() => {
-    if (imageQueue.length > 0 && !isImageEditorOpen) {
+    if (imageQueue.length > 0 && !isImageEditorOpen && !editingImageTarget) {
       setEditingImageFile(imageQueue[0]);
       setIsImageEditorOpen(true);
     }
-  }, [imageQueue, isImageEditorOpen]);
+  }, [imageQueue, isImageEditorOpen, editingImageTarget]);
 
   const combinedImages = [
     ...existingImageUrls.map((url) => ({ type: 'existing', src: url, id: makeStableId('existing', url) })),
@@ -331,18 +332,71 @@ function ProductForm() {
     e.target.value = null; // Reset file input
   };
   
+  const openEditorForImage = async (index) => {
+    // index relates to combinedImages order (existing first, then new)
+    if (index < existingImageUrls.length) {
+      // existing image: fetch as blob and open editor
+      const url = existingImageUrls[index];
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const filename = (url.split('/').pop() || `image_${Date.now()}`).split('?')[0];
+        const fileObj = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+        setEditingImageTarget({ type: 'existing', index });
+        setEditingImageFile(fileObj);
+        setIsImageEditorOpen(true);
+      } catch (err) {
+        console.error('Failed to load image for editing', err);
+        alert('Failed to load image for editing.');
+      }
+    } else {
+      const newIndex = index - existingImageUrls.length;
+      const entry = newImages[newIndex];
+      if (entry && entry.file) {
+        setEditingImageTarget({ type: 'new', index: newIndex });
+        setEditingImageFile(entry.file);
+        setIsImageEditorOpen(true);
+      }
+    }
+  };
+
   const handleImageSave = (compressedFile) => {
     const obj = { file: compressedFile, src: URL.createObjectURL(compressedFile), id: `${Date.now()}_${compressedFile.name}` };
-    setNewImages(prev => [...prev, obj]);
-    // Dequeue the processed image and close the dialog
-    setImageQueue(prev => prev.slice(1));
-    setIsImageEditorOpen(false);
+    if (editingImageTarget) {
+      if (editingImageTarget.type === 'existing') {
+        // remove the existing URL and add as a new image to be uploaded on save
+        setExistingImageUrls(prev => prev.filter((_, i) => i !== editingImageTarget.index));
+        setNewImages(prev => [...prev, obj]);
+      } else if (editingImageTarget.type === 'new') {
+        setNewImages(prev => {
+          const copy = [...prev];
+          copy[editingImageTarget.index] = obj;
+          return copy;
+        });
+      }
+      setEditingImageTarget(null);
+      setEditingImageFile(null);
+      setIsImageEditorOpen(false);
+    } else {
+      // queued mode
+      setNewImages(prev => [...prev, obj]);
+      // Dequeue the processed image and close the dialog
+      setImageQueue(prev => prev.slice(1));
+      setIsImageEditorOpen(false);
+    }
   };
 
   const handleCloseImageEditor = () => {
-    // Dequeue the image without saving and close the dialog
-    setImageQueue(prev => prev.slice(1));
-    setIsImageEditorOpen(false);
+    // Close the editor. If this was an ad-hoc edit (editingImageTarget), clear it.
+    if (editingImageTarget) {
+      setEditingImageTarget(null);
+      setEditingImageFile(null);
+      setIsImageEditorOpen(false);
+    } else {
+      // Dequeue the image without saving and close the dialog
+      setImageQueue(prev => prev.slice(1));
+      setIsImageEditorOpen(false);
+    }
   };
 
   const uploadImageAndGetURL = async (imageFile) => {
@@ -387,6 +441,8 @@ function ProductForm() {
         updatedVariants = [...variants];
         updatedVariants[editingVariantIndex] = finalVariant;
       } else {
+        // Add a stable ID to new variants for proper React key management
+        finalVariant._id = finalVariant._id || `variant_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         updatedVariants = [...variants, finalVariant];
       }
       setVariants(updatedVariants);
@@ -820,8 +876,17 @@ function ProductForm() {
                               <img src={img.src} alt="Product" />
                               <button
                                 type="button"
+                                className="edit-img-btn"
+                                onClick={() => openEditorForImage(i)}
+                                title="Edit image"
+                              >
+                                <FiImage />
+                              </button>
+                              <button
+                                type="button"
                                 className="delete-img-btn"
                                 onClick={() => handleDeleteImage(i, img.type)}
+                                title="Delete image"
                               >
                                 <FiTrash2 />
                               </button>
@@ -880,9 +945,10 @@ function ProductForm() {
           <div className="panel-body">
             <div className="variants-list">
               {variants.length === 0 ? <p>No variants added.</p> : variants.map((variant, index) => {
-                const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price' && k !== 'image');
+                const typeKey = Object.keys(variant).find(k => k !== 'stock' && k !== 'others' && k !== 'price' && k !== 'image' && k !== '_id');
+                const variantKey = variant._id || `variant_${index}`;
                 return (
-                  <div key={index} className="variant-item">
+                  <div key={variantKey} className="variant-item">
                     {variant.image && (
                       <img src={variant.image} alt="Variant" className="variant-image-thumbnail" />
                     )}
