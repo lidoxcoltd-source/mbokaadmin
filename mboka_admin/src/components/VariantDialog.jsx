@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import './VariantDialog.css';
 import { FiUpload, FiTrash2 } from 'react-icons/fi';
 import ImageEditorDialog from './ImageEditorDialog';
+import { storage } from '../firebaseConfig';
+import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { formatNumber } from '../utils/formatters';
 
 function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] }) {
@@ -16,6 +18,7 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
   const [others, setOthers] = useState('');
   const [image, setImage] = useState(null); // Can be a URL string or a File object
   const [imagePreview, setImagePreview] = useState('');
+  const [uploading, setUploading] = useState(false);
 
   const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
   const [imageToCompress, setImageToCompress] = useState(null);
@@ -74,20 +77,44 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
 
   if (!isOpen) return null;
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!type || !value || !stock) {
       alert('Please fill all variant fields.');
       return;
     }
-    const newVariant = {
-      [type]: value,
-      stock: parseInt(stock, 10),
-      others,
-      image, // This will be either the File object or the URL string
-    };
-    const parsed = parseFloat(price);
-    newVariant.price = !isNaN(parsed) ? parsed : 0;
-    onSave(newVariant);
+
+    setUploading(true);
+    try {
+      const newVariant = {
+        [type]: value,
+        stock: parseInt(stock, 10),
+        others,
+        image: null,
+      };
+
+      // If image is a File, upload it to Firebase Storage first and get URL
+      if (image instanceof File) {
+        const safeName = image.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+        const path = `variant_images/${Date.now()}_${safeName}`;
+        const sRef = storageRef(storage, path);
+        await uploadBytes(sRef, image);
+        const url = await getDownloadURL(sRef);
+        newVariant.image = url;
+      } else if (typeof image === 'string') {
+        newVariant.image = image;
+      } else {
+        newVariant.image = null;
+      }
+
+      const parsed = parseFloat(price);
+      newVariant.price = !isNaN(parsed) ? parsed : 0;
+      onSave(newVariant);
+    } catch (err) {
+      console.error('Error uploading variant image:', err);
+      alert('Failed to upload image. Please try again.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const handleFileChange = (e) => {
@@ -187,8 +214,8 @@ function VariantDialog({ isOpen, onClose, onSave, variant, productImages = [] })
           )}
 
           <div className="dialog-actions">
-            <button onClick={onClose} className="btn-cancel">Cancel</button>
-            <button onClick={handleSave} className="btn-save">Save</button>
+            <button onClick={onClose} className="btn-cancel" disabled={uploading}>Cancel</button>
+            <button onClick={handleSave} className="btn-save" disabled={uploading}>{uploading ? 'Saving...' : 'Save'}</button>
           </div>
         </div>
       </div>

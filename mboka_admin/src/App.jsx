@@ -40,6 +40,7 @@ import UrlManager from './UrlManager.jsx';
 import ManageSellerAccounts from './ManageSellerAccounts.jsx';
 import SellerAccountCreation from './SellerAccountCreation.jsx';
 import SellerLogin from './SellerLogin.jsx';
+import NotificationManagement from './NotificationManagement.jsx';
 
 function App() {
   return (
@@ -77,6 +78,7 @@ function App() {
         <Route path="/rewards" element={<AdminRewardsPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/announcements" element={<AnnouncementsPage />} />
+        <Route path="/notifications" element={<NotificationManagement />} />
         <Route path="/settings/app-block" element={<AppBlockSettings />} />
         <Route path="/settings/admin-permissions" element={<AdminPermissions />} />
         <Route path="/settings/dropdown-titles" element={<ManageDropdownTitlesPage />} />

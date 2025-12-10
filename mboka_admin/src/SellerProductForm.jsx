@@ -252,6 +252,50 @@ function SellerProductForm() {
     return allImageUrls;
   };
 
+  const uploadVariantImages = async () => {
+    if (variants.length === 0) return [];
+
+    const processedVariants = await Promise.all(
+      variants.map(async (variant) => {
+        const newVariant = { ...variant };
+
+        // Check if image is a File object (needs uploading)
+        if (newVariant.image instanceof File) {
+          const file = newVariant.image;
+          const storageRef = ref(storage, `variant_images/${Date.now()}_${file.name}`);
+          
+          const uploadTask = uploadBytesResumable(storageRef, file);
+          
+          return new Promise((resolve, reject) => {
+            uploadTask.on(
+              'state_changed',
+              (snapshot) => {
+                // Optional: Add upload progress if needed
+              },
+              (error) => {
+                console.error('Variant image upload error:', error);
+                reject(error);
+              },
+              async () => {
+                try {
+                  const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                  newVariant.image = downloadURL;
+                  resolve(newVariant);
+                } catch (error) {
+                  reject(error);
+                }
+              }
+            );
+          });
+        }
+        // If it's already a string (URL), keep it as is
+        return newVariant;
+      })
+    );
+
+    return processedVariants;
+  };
+
   const handleLogout = () => {
     if (window.confirm('Are you sure you want to log out?')) {
       localStorage.removeItem('sellerPhone');
@@ -291,6 +335,9 @@ function SellerProductForm() {
     try {
       // Upload images to Firebase Storage
       const imageUrls = await uploadImages();
+      
+      // Upload and process variant images
+      const processedVariants = await uploadVariantImages();
 
       if (isEditMode) {
         // Update existing submission
@@ -298,7 +345,7 @@ function SellerProductForm() {
         await updateDoc(docRef, {
           ...formData,
           images: imageUrls,
-          variants,
+          variants: processedVariants,
           updatedAt: serverTimestamp(),
           price: parseFloat(formData.price),
           quantity: parseInt(formData.quantity)
@@ -308,7 +355,7 @@ function SellerProductForm() {
         await addDoc(collection(db, 'seller_submissions'), {
           ...formData,
           images: imageUrls,
-          variants,
+          variants: processedVariants,
           submittedAt: serverTimestamp(),
           status: 'pending_review',
           price: parseFloat(formData.price),
@@ -666,7 +713,18 @@ function SellerProductForm() {
             </>
           )}
         </button>
-        <VariantDialog isOpen={isVariantDialogOpen} onClose={closeVariantDialog} onSave={handleSaveVariant} variant={editingVariant} />
+        <VariantDialog 
+          isOpen={isVariantDialogOpen} 
+          onClose={closeVariantDialog} 
+          onSave={handleSaveVariant} 
+          variant={editingVariant}
+          productImages={images.map(img => {
+            if (img.isExisting || typeof img === 'string') {
+              return typeof img === 'string' ? img : img.url;
+            }
+            return img.preview || '';
+          }).filter(Boolean)}
+        />
       </form>
 
       

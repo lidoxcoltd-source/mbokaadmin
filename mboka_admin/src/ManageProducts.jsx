@@ -300,62 +300,6 @@ function ManageProducts() {
       <header className="page-header">
         <h1><FiPackage /> Manage Products</h1>
         <div className="header-actions">
-          <div className="filters-section">
-            <div className="filter-group">
-              <label>Status:</label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="filter-select"
-              >
-                <option value="all">All Status</option>
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-            <div className="filter-group">
-              <label>Category:</label>
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="filter-select"
-              >
-                <option value="all">All Categories</option>
-                {categories.map(category => (
-                  <option key={category.id} value={category.name}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="filter-group">
-              <label>Stock:</label>
-              <select
-                value={stockFilter}
-                onChange={(e) => setStockFilter(e.target.value)}
-                className="filter-select"
-              >
-                <option value="all">All Stock</option>
-                <option value="in-stock">In Stock</option>
-                <option value="out-of-stock">Out of Stock</option>
-              </select>
-            </div>
-            <div className="filter-group">
-              <label>Shop:</label>
-              <select
-                value={shopFilter}
-                onChange={(e) => setShopFilter(e.target.value)}
-                className="filter-select"
-              >
-                <option value="all">All Shops</option>
-                {shops.map(shop => (
-                  <option key={shop} value={shop}>
-                    {shop}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
           <div className="search-bar">
             <FiSearch className="search-icon" />
             <input
@@ -365,23 +309,81 @@ function ManageProducts() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
-          <div className="sort-group">
-            <label style={{ marginRight: 8 }}>Sort:</label>
-            <button
-              className="btn-secondary"
-              onClick={toggleSortOrder}
-              aria-pressed={sortOrder !== 'none'}
-              title={sortOrder === 'none' ? 'Sort by name (none)' : sortOrder === 'asc' ? 'Sort by name ascending' : 'Sort by name descending'}
-            >
-              {sortOrder === 'asc' ? 'Name ▲' : sortOrder === 'desc' ? 'Name ▼' : 'Name'}
+          <div className="controls-section">
+            <div className="filters-section">
+              <div className="filter-group">
+                <label>Status:</label>
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="all">All Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+              <div className="filter-group">
+                <label>Category:</label>
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="all">All Categories</option>
+                  {categories.map(category => (
+                    <option key={category.id} value={category.name}>
+                      {category.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="filter-group">
+                <label>Stock:</label>
+                <select
+                  value={stockFilter}
+                  onChange={(e) => setStockFilter(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="all">All Stock</option>
+                  <option value="in-stock">In Stock</option>
+                  <option value="out-of-stock">Out of Stock</option>
+                </select>
+              </div>
+              <div className="filter-group">
+                <label>Shop:</label>
+                <select
+                  value={shopFilter}
+                  onChange={(e) => setShopFilter(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="all">All Shops</option>
+                  {shops.map(shop => (
+                    <option key={shop} value={shop}>
+                      {shop}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="sort-group">
+              <label>Sort:</label>
+              <button
+                className="btn-secondary"
+                onClick={toggleSortOrder}
+                aria-pressed={sortOrder !== 'none'}
+                title={sortOrder === 'none' ? 'Sort by name (none)' : sortOrder === 'asc' ? 'Sort by name ascending' : 'Sort by name descending'}
+              >
+                {sortOrder === 'asc' ? 'Name ▲' : sortOrder === 'desc' ? 'Name ▼' : 'Name'}
+              </button>
+            </div>
+            <button className="btn-secondary" onClick={() => setShowBulkImport(true)}>
+              <FiUpload /> Bulk Import
+            </button>
+            <button className="btn-primary" onClick={() => navigate('/products/new')}>
+              <FiPlus /> Add Product
             </button>
           </div>
-          <button className="btn-secondary" onClick={() => setShowBulkImport(true)}>
-            <FiUpload /> Bulk Import
-          </button>
-          <button className="btn-primary" onClick={() => navigate('/products/new')}>
-            <FiPlus /> Add Product
-          </button>
         </div>
       </header>
 

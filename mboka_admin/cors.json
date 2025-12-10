@@ -4,7 +4,9 @@
       "*"
     ],
     "method": [
-      "GET"
+      "GET",
+      "POST",
+      "OPTIONS"
     ],
     "maxAgeSeconds": 3600
   }

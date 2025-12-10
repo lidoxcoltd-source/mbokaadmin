@@ -36,10 +36,15 @@ function ImageEditorDialog({ isOpen, onClose, onSave, file }) {
       })
     );
     
-    setOptions(generatedOptions.filter(opt => opt.size !== -1));
-    // Pre-select the smallest option that is larger than a minimum threshold, or the best available.
-    const defaultSelection = generatedOptions.find(opt => opt.size > 0) || null;
-    setSelectedOption(defaultSelection);
+    // Add original size as first option
+    const allOptions = [
+      { name: 'Original Size', compressedFile: imageFile, size: imageFile.size, isOriginal: true },
+      ...generatedOptions.filter(opt => opt.size !== -1),
+    ];
+    
+    setOptions(allOptions);
+    // Pre-select the original size option
+    setSelectedOption(allOptions[0]);
 
     setIsCompressing(false);
   };
@@ -76,7 +81,7 @@ function ImageEditorDialog({ isOpen, onClose, onSave, file }) {
             <p>Calculating compression options...</p>
           ) : (
             <div className="options-list">
-              <h3>Select a compressed size:</h3>
+              <h3>Select image size:</h3>
               {options.map((option) => (
                 <div
                   key={option.name}

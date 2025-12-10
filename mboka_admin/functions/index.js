@@ -7,26 +7,7 @@ admin.initializeApp();
 
 const app = express();
 
-// Allow the admin site and local dev. Adjust origins as needed.
-const allowedOrigins = [
-  'https://mbokaadmin.web.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://localhost:3000'
-];
-
-app.use(cors({
-  origin: function (origin, callback) {
-    // allow requests with no origin (like mobile apps, CURL)
-    if (!origin) return callback(null, true);
-    if (allowedOrigins.indexOf(origin) !== -1) {
-      return callback(null, true);
-    }
-    return callback(new Error('CORS policy: This origin is not allowed'), false);
-  },
-  methods: ['GET', 'POST', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
+app.use(cors({ origin: true, allowedHeaders: ['Content-Type', 'Authorization'] }));
 
 // Ensure OPTIONS preflight handled
 app.options('*', cors());

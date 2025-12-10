@@ -94,10 +94,10 @@ function ProductForm() {
     return `${prefix}_${Math.abs(h).toString(36)}`;
   };
 
-  const productImagesForVariantDialog = useMemo(() => 
-    [...existingImageUrls, ...newImages.map(f => f.src)],
-    [existingImageUrls, newImages]
-  );
+  const productImagesForVariantDialog = useMemo(() => [
+    ...existingImageUrls,
+    ...newImages.map(f => f.src)
+  ], [existingImageUrls, newImages]);
 
   // Effect to process the image queue
   useEffect(() => {

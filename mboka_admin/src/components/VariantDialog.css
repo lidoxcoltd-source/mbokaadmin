@@ -70,30 +70,30 @@
 
 /* Variant Image Selector Styles */
 .variant-image-selector {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.75rem;
   margin-top: 0.5rem;
-  padding: 0.5rem;
+  padding: 0.75rem;
   background-color: var(--bg-color);
   border-radius: var(--radius-md);
-  max-height: 220px; /* Limit height and allow scrolling */
+  max-height: 280px;
   overflow-y: auto;
 }
 
 .variant-image-option {
-  width: 80px;
-  height: 80px;
+  width: 100%;
+  aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--radius-md);
-  border: 2px solid transparent;
+  border: 3px solid transparent;
   cursor: pointer;
   transition: border-color 0.2s, transform 0.2s;
 }
 
 .variant-image-option.selected {
   border-color: var(--color-primary);
-  transform: scale(1.05);
+  transform: scale(0.98);
 }
 
 .variant-image-area {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { FiGrid, FiPackage, FiUsers } from 'react-icons/fi';
+import { FiGrid, FiPackage, FiUsers, FiBell } from 'react-icons/fi';
 import './Sidebar.css';
 
 function Sidebar() {
@@ -26,6 +26,12 @@ function Sidebar() {
           <NavLink to="/customers">
             <FiUsers />
             <span>Customers</span>
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/notifications">
+            <FiBell />
+            <span>Notifications</span>
           </NavLink>
         </li>
       </ul>
