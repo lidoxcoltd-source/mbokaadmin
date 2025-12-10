@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, startAfter, limit, getDocs, where, doc, getDoc, addDoc, serverTimestamp, deleteDoc, updateDoc } from 'firebase/firestore';
+import { collection, query, orderBy, startAfter, limit, getDocs, where, doc, getDoc, addDoc, serverTimestamp, deleteDoc, updateDoc, getCountFromServer } from 'firebase/firestore';
 import { FiSearch, FiCopy, FiEdit, FiTrash2, FiPackage, FiLoader, FiPlus, FiUpload } from 'react-icons/fi';
 import BulkProductImport from './BulkProductImport';
 import './ManageProducts.css';
@@ -24,7 +24,13 @@ const useDebounce = (value, delay) => {
 
 function ManageProducts() {
   const [products, setProducts] = useState([]);
+  const [productsAll, setProductsAll] = useState([]);
   const [lastDoc, setLastDoc] = useState(null);
+  const [pageCursors, setPageCursors] = useState({}); // maps page -> lastDoc snapshot
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize] = useState(15);
+  const [totalCount, setTotalCount] = useState(null);
+  const [totalPages, setTotalPages] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -153,72 +159,97 @@ function ManageProducts() {
     }
   }, [hasMore, statusFilter, categoryFilter, stockFilter, shopFilter, sortOrder]);
 
-  useEffect(() => {
-    setProducts([]);
-    setLastDoc(null);
-    setHasMore(true);
-    fetchProducts(debouncedSearchTerm.toLowerCase(), null);
-  }, [debouncedSearchTerm, sortOrder]);
+  
 
-  useEffect(() => {
-    // Reset pagination when filters change
-    setProducts([]);
-    setLastDoc(null);
-    setHasMore(true);
-    fetchProducts(debouncedSearchTerm.toLowerCase(), null);
-  }, [statusFilter, categoryFilter, stockFilter, shopFilter, sortOrder]);
-
-  const fetchCategories = async () => {
+  const loadAllProducts = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const q = query(collection(db, 'categories'), orderBy('name'));
-      const snapshot = await getDocs(q);
-      const categoryData = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-      setCategories(categoryData);
-    } catch (error) {
-      console.error('Error fetching categories:', error);
-    }
-  };
-
-  const fetchShops = async () => {
-    try {
-      // Get unique shops from products collection
-      const q = query(collection(db, 'products'));
-      const snapshot = await getDocs(q);
-      const shopSet = new Set();
-      snapshot.docs.forEach(doc => {
-        const data = doc.data();
-        if (data.shopName) {
-          shopSet.add(data.shopName);
-        }
-      });
-      setShops(Array.from(shopSet).sort());
-    } catch (error) {
-      console.error('Error fetching shops:', error);
-    }
-  };
-
-  useEffect(() => {
-    fetchCategories();
-  }, []);
-
-  useEffect(() => {
-    fetchShops();
-  }, [products]); // Re-fetch shops when products change
-
-  const lastProductElementRef = useCallback(node => {
-    if (isLoading) return;
-    if (observer.current) observer.current.disconnect();
-    observer.current = new IntersectionObserver(entries => {
-      if (entries[0].isIntersecting && hasMore) {
-        fetchProducts(debouncedSearchTerm.toLowerCase(), lastDoc);
+      const baseQ = buildBaseQuery(debouncedSearchTerm.toLowerCase());
+      const snap = await getDocs(query(baseQ));
+      let docs = snap.docs || [];
+      if (shopFilter !== 'all') {
+        docs = docs.filter(doc => doc.data().shopName === shopFilter);
       }
-    });
-    if (node) observer.current.observe(node);
-  }, [isLoading, hasMore, fetchProducts, debouncedSearchTerm, lastDoc]);
+      setProductsAll(docs);
+      setTotalCount(docs.length);
+      setTotalPages(Math.max(1, Math.ceil(docs.length / pageSize)));
+      setCurrentPage(1);
+      setProducts(docs.slice(0, pageSize));
+    } catch (e) {
+      console.error('Failed to load products for pagination:', e);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [debouncedSearchTerm, statusFilter, categoryFilter, stockFilter, shopFilter, sortOrder, pageSize]);
 
+  useEffect(() => {
+    // load client-side paginated products for numbered pagination
+    setLastDoc(null);
+    setPageCursors({});
+    setHasMore(true);
+    loadAllProducts();
+  }, [debouncedSearchTerm, sortOrder, statusFilter, categoryFilter, stockFilter, shopFilter, loadAllProducts]);
+
+  // (handled in combined effect above)
+
+  const buildBaseQuery = (search) => {
+    // Build base query according to requested sort order and search
+    const hasOtherFilters = statusFilter !== 'all' || categoryFilter !== 'all' || stockFilter !== 'all' || shopFilter !== 'all';
+    const isSortingByName = sortOrder === 'asc' || sortOrder === 'desc';
+
+    let baseQ;
+    if (search && !hasOtherFilters) {
+      if (isSortingByName) {
+        baseQ = query(
+          collection(db, 'products'),
+          orderBy('name_lowercase', sortOrder),
+          where('name_lowercase', '>=', search),
+          where('name_lowercase', '<=', search + '\uf8ff')
+        );
+      } else {
+        baseQ = query(
+          collection(db, 'products'),
+          orderBy('name_lowercase'),
+          where('name_lowercase', '>=', search),
+          where('name_lowercase', '<=', search + '\uf8ff')
+        );
+      }
+    } else {
+      if (isSortingByName) {
+        baseQ = query(
+          collection(db, 'products'),
+          orderBy('name_lowercase', sortOrder)
+        );
+      } else {
+        baseQ = query(
+          collection(db, 'products'),
+          orderBy('timestamp', 'desc')
+        );
+      }
+    }
+
+    // Apply status filter
+    if (statusFilter !== 'all') {
+      const isActive = statusFilter === 'active';
+      baseQ = query(baseQ, where('isActive', '==', isActive));
+    }
+
+    // Apply category filter
+    if (categoryFilter !== 'all') {
+      baseQ = query(baseQ, where('category', '==', categoryFilter));
+    }
+
+    // Apply stock filter
+    if (stockFilter !== 'all') {
+      if (stockFilter === 'in-stock') {
+        baseQ = query(baseQ, where('stock', '>', 0));
+      } else if (stockFilter === 'out-of-stock') {
+        baseQ = query(baseQ, where('stock', '==', 0));
+      }
+    }
+
+    return baseQ;
+  };
   const handleCopy = async (productId) => {
     if (!window.confirm('This will create a duplicate of the product. Do you want to continue?')) return;
 
@@ -243,7 +274,7 @@ function ManageProducts() {
       setProducts([]);
       setLastDoc(null);
       setHasMore(true);
-      fetchProducts(debouncedSearchTerm.toLowerCase(), null);
+      loadAllProducts();
     } catch (e) {
       console.error("Failed to copy product:", e);
     } finally {
@@ -293,6 +324,15 @@ function ManageProducts() {
     setLastDoc(null);
     setHasMore(true);
     setSortOrder(prev => (prev === 'none' ? 'asc' : prev === 'asc' ? 'desc' : 'none'));
+  };
+
+  const gotoPage = (page) => {
+    if (!productsAll || productsAll.length === 0) return;
+    const p = Math.max(1, Math.min(page, totalPages || 1));
+    setCurrentPage(p);
+    const start = (p - 1) * pageSize;
+    setProducts(productsAll.slice(start, start + pageSize));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
@@ -387,6 +427,27 @@ function ManageProducts() {
         </div>
       </header>
 
+      {/* Top pagination */}
+      {totalPages > 1 && (
+        <div className="pagination-row top-pagination">
+          <button className="page-btn" onClick={() => gotoPage(currentPage - 1)} disabled={currentPage === 1}>&laquo; Prev</button>
+          {Array.from({ length: totalPages }).map((_, i) => {
+            const page = i + 1;
+            // show first, last, and a window around current
+            const show = totalPages <= 9 || page === 1 || page === totalPages || (page >= currentPage - 2 && page <= currentPage + 2);
+            if (!show) {
+              if (i === 1 && currentPage > 4) return <span key={page} className="dots">...</span>;
+              if (i === totalPages - 2 && currentPage < totalPages - 3) return <span key={page} className="dots">...</span>;
+              return null;
+            }
+            return (
+              <button key={page} className={`page-btn ${page === currentPage ? 'active' : ''}`} onClick={() => gotoPage(page)}>{page}</button>
+            );
+          })}
+          <button className="page-btn" onClick={() => gotoPage(currentPage + 1)} disabled={currentPage === totalPages}>Next &raquo;</button>
+        </div>
+      )}
+
       <div className="panel">
         <div className="panel-body">
           <table className="table product-table">
@@ -415,10 +476,7 @@ function ManageProducts() {
                 const product = p.data();
                 const isLast = index === products.length - 1;
                 return (
-                  <tr
-                    key={p.id}
-                    ref={isLast ? lastProductElementRef : null}
-                  >
+                  <tr key={p.id}>
                     <td className="col-image">
                       <img
                         src={product.images?.[0] || 'https://via.placeholder.com/40'}
@@ -484,6 +542,25 @@ function ManageProducts() {
               })}
             </tbody>
           </table>
+          {/* Bottom pagination */}
+          {totalPages > 1 && (
+            <div className="pagination-row bottom-pagination">
+              <button className="page-btn" onClick={() => gotoPage(currentPage - 1)} disabled={currentPage === 1}>&laquo; Prev</button>
+              {Array.from({ length: totalPages }).map((_, i) => {
+                const page = i + 1;
+                const show = totalPages <= 9 || page === 1 || page === totalPages || (page >= currentPage - 2 && page <= currentPage + 2);
+                if (!show) {
+                  if (i === 1 && currentPage > 4) return <span key={page} className="dots">...</span>;
+                  if (i === totalPages - 2 && currentPage < totalPages - 3) return <span key={page} className="dots">...</span>;
+                  return null;
+                }
+                return (
+                  <button key={page} className={`page-btn ${page === currentPage ? 'active' : ''}`} onClick={() => gotoPage(page)}>{page}</button>
+                );
+              })}
+              <button className="page-btn" onClick={() => gotoPage(currentPage + 1)} disabled={currentPage === totalPages}>Next &raquo;</button>
+            </div>
+          )}
           {isLoading && (
             <div className="loading-row">
               <FiLoader className="spin" /> Loading more products...
@@ -507,13 +584,13 @@ function ManageProducts() {
       {showBulkImport && (
         <BulkProductImport
           onClose={() => setShowBulkImport(false)}
-          onImportComplete={() => {
+            onImportComplete={() => {
             setShowBulkImport(false);
             // Refresh the products list
             setProducts([]);
             setLastDoc(null);
             setHasMore(true);
-            fetchProducts(debouncedSearchTerm.toLowerCase(), null);
+            loadAllProducts();
           }}
         />
       )}
