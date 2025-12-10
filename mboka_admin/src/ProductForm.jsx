@@ -449,7 +449,9 @@ function ProductForm() {
 
       if (isEditMode) {
         try {
-          await updateDoc(doc(db, 'products', productId), { variants: updatedVariants, timestamp: serverTimestamp() });
+          // Remove _id before saving to Firebase (it's only for React rendering)
+          const variantsToSave = updatedVariants.map(({ _id, ...rest }) => rest);
+          await updateDoc(doc(db, 'products', productId), { variants: variantsToSave, timestamp: serverTimestamp() });
         } catch (err) {
           console.error('Failed to update variants in Firestore:', err);
           alert('Variant saved locally but failed to update on server.');
@@ -540,7 +542,8 @@ function ProductForm() {
           // Write to both fields for cross-app compatibility
           imageUrls: finalImageUrls,
           images: finalImageUrls,
-          variants,
+          // Remove _id before saving to Firebase (it's only for React rendering)
+          variants: variants.map(({ _id, ...rest }) => rest),
           timestamp: serverTimestamp(),
           name_lowercase: product.name.toLowerCase(),
         };
@@ -561,7 +564,8 @@ function ProductForm() {
           // Write to both fields for cross-app compatibility
           imageUrls: finalImageUrls,
           images: finalImageUrls,
-          variants,
+          // Remove _id before saving to Firebase (it's only for React rendering)
+          variants: variants.map(({ _id, ...rest }) => rest),
           createdAt: serverTimestamp(),
           timestamp: serverTimestamp(),
           name_lowercase: product.name.toLowerCase(),
