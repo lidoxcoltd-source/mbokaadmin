@@ -368,3 +368,11 @@
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+.category-search-input {
+  margin-bottom: 8px;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}

@@ -191,11 +191,6 @@ function ManageUsers() {
       constraints.push(where('isDeleted', '==', true));
     }
 
-    if (debouncedSearchTerm) {
-      constraints.push(where('name', '>=', debouncedSearchTerm));
-      constraints.push(where('name', '<=', debouncedSearchTerm + '\uf8ff'));
-    }
-
     constraints.push(orderBy('name'));
     constraints.push(limit(100));
 
@@ -205,6 +200,19 @@ function ManageUsers() {
       q,
       (snapshot) => {
         let fetchedUsers = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+        if (debouncedSearchTerm) {
+            const searchKeywords = debouncedSearchTerm.toLowerCase().split(' ').filter(kw => kw);
+            fetchedUsers = fetchedUsers.filter(user => {
+                const searchableString = [
+                    user.name || '',
+                    user.email || ''
+                ].join(' ').toLowerCase();
+                
+                return searchKeywords.every(keyword => searchableString.includes(keyword));
+            });
+        }
+
         if (statusFilter === 'Active') {
           fetchedUsers = fetchedUsers.filter((u) => !u.isDeleted);
         }

@@ -65,41 +65,20 @@ function ManageProducts() {
     // Build query according to requested sort order and search
     const isSortingByName = sortOrder === 'asc' || sortOrder === 'desc';
 
-    if (search && !hasOtherFilters) {
-      // Server-side search only when no other filters
-      if (isSortingByName) {
-        q = query(
-          collection(db, 'products'),
-          orderBy('name_lowercase', sortOrder),
-          where('name_lowercase', '>=', search),
-          where('name_lowercase', '<=', search + '\uf8ff'),
-          limit(15)
-        );
-      } else {
-        q = query(
-          collection(db, 'products'),
-          orderBy('name_lowercase'),
-          where('name_lowercase', '>=', search),
-          where('name_lowercase', '<=', search + '\uf8ff'),
-          limit(15)
-        );
-      }
+    if (isSortingByName) {
+      q = query(
+        collection(db, 'products'),
+        orderBy('name_lowercase', sortOrder),
+        limit(15)
+      );
     } else {
-      // Base query for all other cases
-      if (isSortingByName) {
-        q = query(
-          collection(db, 'products'),
-          orderBy('name_lowercase', sortOrder),
-          limit(15)
-        );
-      } else {
-        q = query(
-          collection(db, 'products'),
-          orderBy('timestamp', 'desc'),
-          limit(15)
-        );
-      }
+      q = query(
+        collection(db, 'products'),
+        orderBy('timestamp', 'desc'),
+        limit(15)
+      );
     }
+
 
     // Apply status filter
     if (statusFilter !== 'all') {
@@ -129,11 +108,13 @@ function ManageProducts() {
       const snapshot = await getDocs(q);
       let productsData = snapshot.docs;
 
-      // Client-side filtering for search when other filters are active
-      if (search && hasOtherFilters) {
+      // Client-side filtering for search
+      if (search) {
+        const searchKeywords = search.toLowerCase().split(' ').filter(kw => kw);
         productsData = productsData.filter(doc => {
           const data = doc.data();
-          return data.name_lowercase && data.name_lowercase.includes(search.toLowerCase());
+          const productName = data.name_lowercase || '';
+          return searchKeywords.every(keyword => productName.includes(keyword));
         });
       }
 
@@ -159,14 +140,22 @@ function ManageProducts() {
     }
   }, [hasMore, statusFilter, categoryFilter, stockFilter, shopFilter, sortOrder]);
 
-  
-
   const loadAllProducts = useCallback(async () => {
     setIsLoading(true);
     try {
-      const baseQ = buildBaseQuery(debouncedSearchTerm.toLowerCase());
+      const baseQ = buildBaseQuery();
       const snap = await getDocs(query(baseQ));
       let docs = snap.docs || [];
+      
+      if (debouncedSearchTerm) {
+        const searchKeywords = debouncedSearchTerm.toLowerCase().split(' ').filter(kw => kw);
+        docs = docs.filter(doc => {
+          const data = doc.data();
+          const productName = data.name_lowercase || '';
+          return searchKeywords.every(keyword => productName.includes(keyword));
+        });
+      }
+
       if (shopFilter !== 'all') {
         docs = docs.filter(doc => doc.data().shopName === shopFilter);
       }
@@ -192,40 +181,21 @@ function ManageProducts() {
 
   // (handled in combined effect above)
 
-  const buildBaseQuery = (search) => {
+  const buildBaseQuery = () => {
     // Build base query according to requested sort order and search
-    const hasOtherFilters = statusFilter !== 'all' || categoryFilter !== 'all' || stockFilter !== 'all' || shopFilter !== 'all';
     const isSortingByName = sortOrder === 'asc' || sortOrder === 'desc';
 
     let baseQ;
-    if (search && !hasOtherFilters) {
-      if (isSortingByName) {
-        baseQ = query(
-          collection(db, 'products'),
-          orderBy('name_lowercase', sortOrder),
-          where('name_lowercase', '>=', search),
-          where('name_lowercase', '<=', search + '\uf8ff')
-        );
-      } else {
-        baseQ = query(
-          collection(db, 'products'),
-          orderBy('name_lowercase'),
-          where('name_lowercase', '>=', search),
-          where('name_lowercase', '<=', search + '\uf8ff')
-        );
-      }
+    if (isSortingByName) {
+      baseQ = query(
+        collection(db, 'products'),
+        orderBy('name_lowercase', sortOrder)
+      );
     } else {
-      if (isSortingByName) {
-        baseQ = query(
-          collection(db, 'products'),
-          orderBy('name_lowercase', sortOrder)
-        );
-      } else {
-        baseQ = query(
-          collection(db, 'products'),
-          orderBy('timestamp', 'desc')
-        );
-      }
+      baseQ = query(
+        collection(db, 'products'),
+        orderBy('timestamp', 'desc')
+      );
     }
 
     // Apply status filter

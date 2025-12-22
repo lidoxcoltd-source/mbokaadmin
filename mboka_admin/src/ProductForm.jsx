@@ -66,7 +66,19 @@ function ProductForm() {
   const [allCategories, categoriesLoading] = useCollectionData('categories');
   const [tagsData, tagsLoading] = useCollectionData('settings');
 
+  const [categorySearchTerm, setCategorySearchTerm] = useState('');
+  const [subcategorySearchTerm, setSubcategorySearchTerm] = useState('');
+
   const { user: currentUser } = useAuthContext();
+
+  const filteredCategories = categories.filter(cat =>
+    (cat.name || '').toLowerCase().includes(categorySearchTerm.toLowerCase())
+  );
+
+  const filteredSubcategories = subcategories.filter(sub => {
+    const subName = typeof sub === 'object' && sub?.name ? sub.name : String(sub || '');
+    return subName.toLowerCase().includes(subcategorySearchTerm.toLowerCase());
+  });
   const [isCategoryDialogOpen, setIsCategoryDialogOpen] = useState(false);
   const [categoryDialogData, setCategoryDialogData] = useState(null);
   const [formattedPrice, setFormattedPrice] = useState('');
@@ -499,7 +511,12 @@ function ProductForm() {
       if (newImages.length > 0) {
         const uploadPromises = newImages.map(image => {
           return new Promise((resolve, reject) => {
-            const file = image.file || image;
+            const file = image.file;
+            if (!file || !(file instanceof File)) {
+              console.error('Invalid file object in newImages:', image);
+              // Immediately reject if the file is missing or not a File object
+              return reject(new Error(`An image is invalid and could not be uploaded.`));
+            }
             const storageRef = ref(storage, `product_images/${Date.now()}_${file.name}`);
             const metadata = {
               contentType: file.type,
@@ -515,8 +532,13 @@ function ProductForm() {
                 reject(error);
               },
               async () => {
-                const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
-                resolve(downloadURL);
+                try {
+                  const downloadURL = await getDownloadURL(uploadTask.snapshot.ref);
+                  resolve(downloadURL);
+                } catch (error) {
+                  console.error("Failed to get download URL:", error);
+                  reject(error);
+                }
               }
             );
           });
@@ -786,10 +808,17 @@ function ProductForm() {
               <div className="form-row">
                   <div className="form-group">
                       <label>Category *</label>
+                      <input
+                        type="text"
+                        placeholder="Search categories..."
+                        value={categorySearchTerm}
+                        onChange={e => setCategorySearchTerm(e.target.value)}
+                        className="category-search-input"
+                      />
                       <div className="input-with-button">
                         <select name="categoryId" value={product.categoryId} onChange={handleCategoryChange} required>
                           <option value="">Select Category</option>
-                          {categories.map(cat => {
+                          {filteredCategories.map(cat => {
                             const catName = typeof cat === 'object' && cat?.name ? cat.name : String(cat || '');
                             return <option key={cat?.id || cat} value={cat?.id || cat}>{catName}</option>;
                           })}
@@ -806,10 +835,18 @@ function ProductForm() {
                   </div>
                   <div className="form-group">
                       <label>Subcategory *</label>
+                      <input
+                        type="text"
+                        placeholder="Search subcategories..."
+                        value={subcategorySearchTerm}
+                        onChange={e => setSubcategorySearchTerm(e.target.value)}
+                        className="category-search-input"
+                        disabled={!product.categoryId}
+                      />
                       <div className="input-with-button">
                         <select name="subcategory" value={product.subcategory} onChange={handleChange} required disabled={!product.categoryId}>
                         <option value="">Select Subcategory</option>
-                        {subcategories.map((sub, index) => {
+                        {filteredSubcategories.map((sub, index) => {
                           const subName = typeof sub === 'object' && sub?.name ? sub.name : String(sub || '');
                           return <option key={index} value={subName}>{subName}</option>;
                         })}
