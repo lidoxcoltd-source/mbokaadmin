@@ -41,6 +41,7 @@ import ManageSellerAccounts from './ManageSellerAccounts.jsx';
 import SellerAccountCreation from './SellerAccountCreation.jsx';
 import SellerLogin from './SellerLogin.jsx';
 import NotificationManagement from './NotificationManagement.jsx';
+import ManagePrioritizedCategories from './ManagePrioritizedCategories.jsx';
 
 function App() {
   return (
@@ -87,6 +88,7 @@ function App() {
         <Route path="/settings/contact-info" element={<ContactInfoEditor />} />
         <Route path="/settings/beta-testers" element={<BetaTestersAdmin />} />
         <Route path="/settings/url-manager" element={<UrlManager />} />
+        <Route path="/settings/prioritized-categories" element={<ManagePrioritizedCategories />} />
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>

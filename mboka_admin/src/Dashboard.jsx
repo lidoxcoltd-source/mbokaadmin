@@ -26,6 +26,7 @@ import {
   FiShoppingCart,
   FiClock,
   FiPercent,
+  FiBarChart2,
 } from 'react-icons/fi';
 import { db } from './firebaseConfig';
 import { useFirestoreQuery } from './useFirestoreQuery.js';
@@ -40,6 +41,11 @@ import './Dashboard.css';
 function Dashboard() {
   const navigate = useNavigate();
   const { permissions, hasPermission, isSuperAdmin } = usePermissions();
+
+  const [onlineUsersCount, setOnlineUsersCount] = useState(0);
+  const [onlineAnonymous, setOnlineAnonymous] = useState(0);
+  const [onlineAnonymousLoading, setOnlineAnonymousLoading] = useState(true);
+  const [visitFilter, setVisitFilter] = useState('all');
 
   // Queries
   const [products, productsLoading] = useFirestoreQuery(
@@ -77,6 +83,36 @@ function Dashboard() {
   const [expiringCoupons, expiringCouponsLoading] = useFirestoreQuery(
     useMemo(() => query(collection(db, 'coupons'), where('active', '==', true), orderBy('expiresAt', 'asc'), limit(5)), [])
   );
+  const [recentVisits, recentVisitsLoading] = useFirestoreQuery(
+    useMemo(() => query(collection(db, 'visit_logs'), orderBy('timestamp', 'desc'), limit(5)), [])
+  );
+
+  const [filteredVisits, filteredVisitsLoading] = useFirestoreQuery(
+    useMemo(() => {
+      const now = new Date();
+      let startDate;
+
+      if (visitFilter === 'today') {
+        startDate = new Date(now.setHours(0, 0, 0, 0));
+      } else if (visitFilter === 'week') {
+        const dayOfWeek = now.getDay(); // Sunday = 0, Monday = 1, ...
+        const firstDayOfWeek = new Date(now);
+        const diff = dayOfWeek === 0 ? 6 : dayOfWeek - 1; // days to subtract to get to Monday
+        firstDayOfWeek.setDate(now.getDate() - diff);
+        startDate = new Date(firstDayOfWeek.setHours(0, 0, 0, 0));
+      } else if (visitFilter === 'month') {
+        startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+      }
+
+      let q = query(collection(db, 'visit_logs'));
+
+      if (startDate) {
+        q = query(q, where('timestamp', '>=', startDate));
+      }
+
+      return q;
+    }, [visitFilter])
+  );
 
   // Media count (separate doc)
   const [mediaCount, setMediaCount] = useState(0);
@@ -98,6 +134,49 @@ function Dashboard() {
     return () => unsub();
   }, []);
 
+  // Total visits count
+  const [totalVisits, setTotalVisits] = useState(0);
+  const [visitsLoading, setVisitsLoading] = useState(true);
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, 'stats', 'visits'), (snap) => {
+      setTotalVisits(snap.data()?.total || 0);
+      setVisitsLoading(false);
+    }, (err) => {
+      console.error('Visits snapshot error:', err);
+      setVisitsLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (users) {
+      const now = Date.now();
+      const windowMs = 5 * 60 * 1000;
+      const count = users.filter(u => {
+        const ls = u?.lastSeen;
+        let ms = 0;
+        if (ls && typeof ls.toMillis === 'function') ms = ls.toMillis();
+        else if (ls && typeof ls.seconds === 'number') ms = ls.seconds * 1000;
+        else if (typeof ls === 'number') ms = ls;
+        return ms && now - ms <= windowMs;
+      }).length;
+      setOnlineUsersCount(count);
+    }
+  }, [users]);
+
+  useEffect(() => {
+    const unsub = onSnapshot(collection(db, 'online_users'), (snap) => {
+      setOnlineAnonymous(snap.size);
+      setOnlineAnonymousLoading(false);
+    }, (err) => {
+      console.error('Online anonymous users snapshot error:', err);
+      setOnlineAnonymous(0);
+      setOnlineAnonymousLoading(false);
+    });
+    return () => unsub();
+  }, []);
+
   const isLoading = useMemo(() => (
     productsLoading ||
     recentProductsLoading ||
@@ -108,7 +187,11 @@ function Dashboard() {
     usersLoading ||
     recentOrdersLoading ||
     endingAuctionsLoading ||
-    expiringCouponsLoading
+    expiringCouponsLoading ||
+    visitsLoading ||
+    onlineAnonymousLoading ||
+    recentVisitsLoading ||
+    filteredVisitsLoading
   ), [
     productsLoading,
     recentProductsLoading,
@@ -119,7 +202,11 @@ function Dashboard() {
     usersLoading,
     recentOrdersLoading,
     endingAuctionsLoading,
-    expiringCouponsLoading
+    expiringCouponsLoading,
+    visitsLoading,
+    onlineAnonymousLoading,
+    recentVisitsLoading,
+    filteredVisitsLoading
   ]);
 
   const tagCount = useMemo(() => {
@@ -173,21 +260,6 @@ function Dashboard() {
     return [...map.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count).slice(0, 5);
   }, [products]);
 
-  const onlineUsersCount = useMemo(() => {
-    const now = Date.now();
-    const windowMs = 5 * 60 * 1000;
-    let count = 0;
-    for (const u of users || []) {
-      const ls = u?.lastSeen;
-      let ms = 0;
-      if (ls && typeof ls.toMillis === 'function') ms = ls.toMillis();
-      else if (ls && typeof ls.seconds === 'number') ms = ls.seconds * 1000;
-      else if (typeof ls === 'number') ms = ls;
-      if (ms && now - ms <= windowMs) count++;
-    }
-    return count;
-  }, [users]);
-
   const statCards = useMemo(
     () => [
       {
@@ -215,10 +287,22 @@ function Dashboard() {
         color: 'var(--color-success)',
       },
       {
-        label: onlineUsersCount ? 'Users (online)' : 'Users',
+        label: 'Total Users',
         value: (users || []).length,
         icon: FiUsers,
         color: 'var(--color-info)',
+      },
+      {
+        label: 'Online Users',
+        value: onlineUsersCount,
+        icon: FiUsers,
+        color: 'var(--color-success)',
+      },
+      {
+        label: 'Online (Anon)',
+        value: onlineAnonymous,
+        icon: FiUsers,
+        color: 'var(--color-success)',
       },
       {
         label: 'Auctions (active)',
@@ -242,6 +326,7 @@ function Dashboard() {
       onlineUsersCount,
       endingAuctions,
       expiringCoupons,
+      onlineAnonymous,
     ]
   );
 
@@ -317,6 +402,34 @@ function Dashboard() {
       </section>
 
       <div className="dashboard-grid">
+        <div className="grid-col-span-1">
+          <div className="panel">
+            <div className="panel-header"><h3>Visits</h3></div>
+            <div className="panel-body">
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+                <button onClick={() => setVisitFilter('all')} className={`btn-ghost small ${visitFilter === 'all' ? 'active' : ''}`}>All Time</button>
+                <button onClick={() => setVisitFilter('today')} className={`btn-ghost small ${visitFilter === 'today' ? 'active' : ''}`}>Today</button>
+                <button onClick={() => setVisitFilter('week')} className={`btn-ghost small ${visitFilter === 'week' ? 'active' : ''}`}>This Week</button>
+                <button onClick={() => setVisitFilter('month')} className={`btn-ghost small ${visitFilter === 'month' ? 'active' : ''}`}>This Month</button>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-around', textAlign: 'center' }}>
+                <div>
+                  <h4>Total</h4>
+                  <p style={{ fontSize: '2em', margin: 0 }}>{totalVisits}</p>
+                </div>
+                <div>
+                  <h4>
+                    {visitFilter === 'all' && 'All Time'}
+                    {visitFilter === 'today' && 'Today'}
+                    {visitFilter === 'week' && 'This Week'}
+                    {visitFilter === 'month' && 'This Month'}
+                  </h4>
+                  <p style={{ fontSize: '2em', margin: 0 }}>{filteredVisitsLoading ? <FiLoader className="spin"/> : (filteredVisits || []).length}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
         <div className="grid-col-span-2">
           <CategoryChart data={topCategories} />
         </div>
@@ -358,6 +471,26 @@ function Dashboard() {
                     </div>
                     <div className={`badge status-${(o.status||'').toString().toLowerCase().replace(/\s+/g,'-')}`}>{o.status || '—'}</div>
                     <div className="amount">{new Intl.NumberFormat('en-US',{style:'currency',currency:'TZS', maximumFractionDigits:0}).format(o.amount || 0)}</div>
+                  </li>
+                ))
+              )}
+            </ul>
+          </div>
+        </div>
+        <div className="grid-col-span-1">
+          <div className="panel">
+            <div className="panel-header"><h3>Recent Visits</h3></div>
+            <ul className="item-list">
+              {(recentVisits || []).length === 0 ? (
+                <li className="empty">No recent visits</li>
+              ) : (
+                (recentVisits || []).map((v) => (
+                  <li key={v.id} className="item-row">
+                    <div className="thumb"><span className="emoji">👣</span></div>
+                    <div className="meta">
+                      <div className="title">New Visit</div>
+                      <div className="sub">{v.timestamp ? new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' }).format(v.timestamp.toDate?.() || v.timestamp) : '—'}</div>
+                    </div>
                   </li>
                 ))
               )}

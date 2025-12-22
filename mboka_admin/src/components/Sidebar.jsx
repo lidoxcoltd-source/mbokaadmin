@@ -30,7 +30,8 @@ const NAV_ITEMS = [
   { to: '/settings/terms-of-service', label: 'Terms of Service', icon: <FiFile />, permission: 'canManagePermissions' },
   { to: '/settings/contact-info', label: 'Contact Info', icon: <FiPhone />, permission: 'canManagePermissions' },
   { to: '/settings/beta-testers', label: 'Beta Testers', icon: <FiUserCheck />, permission: 'canManagePermissions' },
-  { to: '/settings/url-manager', label: 'URL Manager', icon: <FiLink />, permission: 'canManagePermissions' }
+  { to: '/settings/url-manager', label: 'URL Manager', icon: <FiLink />, permission: 'canManagePermissions' },
+  { to: '/settings/prioritized-categories', label: 'Prioritized Categories', icon: <FiStar />, permission: 'canManagePermissions' }
 ];
 
 function Sidebar({ collapsed, onToggle, onLogout }) {
