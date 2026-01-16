@@ -1,6 +1,19 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { db } from './firebaseConfig';
-import { collection, query, orderBy, where, onSnapshot, doc, updateDoc, serverTimestamp, deleteDoc, arrayUnion, Timestamp } from 'firebase/firestore';
+import {
+  collection,
+  query,
+  orderBy,
+  where,
+  onSnapshot,
+  doc,
+  updateDoc,
+  serverTimestamp,
+  deleteDoc,
+  arrayUnion,
+  Timestamp,
+  getDoc, // ✅ IMPORTANT
+} from 'firebase/firestore';
 import { FiPackage, FiSearch, FiChevronDown, FiPhone, FiMessageSquare, FiMail } from 'react-icons/fi';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import './ManageOrders.css';
@@ -41,9 +54,97 @@ const StatCard = ({ title, value, icon, color, isLoading }) => (
   </div>
 );
 
+/** ✅ Simple Modal for Seller details */
+const SellerModal = ({ open, onClose, loading, seller, error }) => {
+  if (!open) return null;
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3>Seller Details</h3>
+          <button className="modal-close" onClick={onClose}>✕</button>
+        </div>
+
+        <div className="modal-body">
+          {loading && <p>Loading seller info...</p>}
+          {!!error && <p style={{ color: 'red' }}>{error}</p>}
+
+          {!loading && !error && seller && (
+            <>
+              <p><strong>Shop:</strong> {seller.shopName || 'N/A'}</p>
+
+              <p className="contact-row">
+                <strong>Phone:</strong> {seller.shopPhone || 'N/A'}
+                {seller.shopPhone && (
+                  <>
+                    <a href={`tel:${seller.shopPhone}`} title="Call"><FiPhone /></a>
+                    <a href={`https://wa.me/${seller.shopPhone}`} target="_blank" rel="noopener noreferrer" title="WhatsApp">
+                      <FiMessageSquare />
+                    </a>
+                  </>
+                )}
+              </p>
+
+              <p><strong>Location:</strong> {seller.location || 'N/A'}</p>
+            </>
+          )}
+
+          {!loading && !error && !seller && <p>Seller information not available.</p>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const { icon, color } = STATUS_STYLES[order.status] || { icon: '❓', color: '#9E9E9E' };
+
+  // ✅ modal states
+  const [sellerModalOpen, setSellerModalOpen] = useState(false);
+  const [sellerModalLoading, setSellerModalLoading] = useState(false);
+  const [sellerModalError, setSellerModalError] = useState('');
+  const [sellerModalData, setSellerModalData] = useState(null);
+
+  // ✅ fetch seller info from products/{item_id}
+  const openSellerDialogForItem = async (item) => {
+    const productId = item?.item_id || item?.productId; // supports both keys
+
+    setSellerModalOpen(true);
+    setSellerModalLoading(true);
+    setSellerModalError('');
+    setSellerModalData(null);
+
+    if (!productId) {
+      setSellerModalLoading(false);
+      setSellerModalError('No item_id/productId found on this order item.');
+      return;
+    }
+
+    try {
+      const productRef = doc(db, 'products', productId);
+      const snap = await getDoc(productRef);
+
+      if (!snap.exists()) {
+        setSellerModalError(`Product not found for id: ${productId}`);
+        return;
+      }
+
+      const productData = snap.data();
+
+      setSellerModalData({
+        shopName: productData.shopName || productData.shop_name || 'N/A',
+        shopPhone: productData.shopPhone || productData.shop_phone || 'N/A',
+        location: productData.location || productData.shopLocation || 'N/A',
+      });
+    } catch (e) {
+      console.error('Failed to fetch product seller info:', e);
+      setSellerModalError(e?.message || 'Failed to fetch seller info');
+    } finally {
+      setSellerModalLoading(false);
+    }
+  };
 
   const handleAdvanceStatus = async () => {
     const nextStatus = ADMIN_NEXT_STATUS[order.status];
@@ -53,8 +154,8 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
     const newEvent = {
       status: nextStatus,
       timestamp: Timestamp.now(),
-      userId: 'admin', // Replace with actual admin user ID
-      note: 'Status updated by seller',
+      userId: 'admin',
+      note: 'Status updated by admin',
     };
 
     try {
@@ -80,7 +181,7 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
       status: 'Cancelled',
       timestamp: Timestamp.now(),
       userId: 'admin',
-      note: 'Order cancelled by seller',
+      note: 'Order cancelled by admin',
     };
 
     try {
@@ -95,7 +196,6 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
     }
   };
 
-  // NEW: delete completed order
   const handleDeleteOrder = async () => {
     if (!(order.status === 'Delivered' || order.status === 'Cancelled')) return;
     if (!window.confirm('This will permanently delete this order. Continue?')) return;
@@ -123,13 +223,19 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
             style={{ marginRight: 10 }}
           />
         )}
+
         <div className="order-card-icon" style={{ backgroundColor: `${color}20` }}>
           {order.items?.[0]?.imageUrl ? (
-            <img src={order.items[0].variantImage || order.items[0].imageUrl} alt="product" className="order-item-image" />
+            <img
+              src={order.items[0].variantImage || order.items[0].imageUrl}
+              alt="product"
+              className="order-item-image"
+            />
           ) : (
             <span>{icon}</span>
           )}
         </div>
+
         <div className="order-card-summary">
           <div className="order-id">Order #{order.orderId || order.id}</div>
           <div className="order-amount">
@@ -139,54 +245,94 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
             Placed: {order.createdAt ? new Intl.DateTimeFormat().format(order.createdAt.toDate()) : 'N/A'}
           </div>
         </div>
+
         <div className="order-card-status" style={{ backgroundColor: `${color}30`, color }}>
           {order.status}
         </div>
+
         <FiChevronDown className={`order-expand-icon ${isExpanded ? 'expanded' : ''}`} />
       </div>
+
       {isExpanded && (
         <div className="order-card-details">
           <div className="detail-section">
-            <h4>Customer Details</h4>
+            <h4>Taarifa za Mteja</h4>
             <p><strong>Name:</strong> {order.buyer_name || 'N/A'}</p>
+
             <p className="contact-row">
               <strong>Phone:</strong> {order.buyerPhone || 'N/A'}
               {order.buyerPhone && (
                 <>
                   <a href={`tel:${order.buyerPhone}`} title="Call"><FiPhone /></a>
-                  <a href={`https://wa.me/${order.buyerPhone}`} target="_blank" rel="noopener noreferrer" title="WhatsApp"><FiMessageSquare /></a>
+                  <a href={`https://wa.me/${order.buyerPhone}`} target="_blank" rel="noopener noreferrer" title="WhatsApp">
+                    <FiMessageSquare />
+                  </a>
                   <a href={`sms:${order.buyerPhone}`} title="SMS"><FiMail /></a>
                 </>
               )}
             </p>
+
             <p><strong>Address:</strong> {`${order.address?.street || ''}, ${order.address?.city || ''}`}</p>
           </div>
+
           <div className="detail-section">
             <h4>Items</h4>
+
             {order.items?.map((item, index) => (
               <div key={index} className="order-item">
-                <img src={item.variantImage || item.imageUrl || 'https://via.placeholder.com/40'} alt={item.item_name} className="order-item-image-sm" />
+                <img
+                  src={item.variantImage || item.imageUrl || 'https://via.placeholder.com/40'}
+                  alt={item.item_name}
+                  className="order-item-image-sm"
+                />
+
                 <div className="order-item-info">
-                  <div>{item.item_name} (Qty: {item.quantity || 1})</div>
-                  <small>{Object.entries(item.variants || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}</small>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
+                    <div>
+                      <div>{item.item_name} (Qty: {item.quantity || 1})</div>
+                      <small>
+                        {Object.entries(item.variants || {}).map(([k, v]) => `${k}: ${v}`).join(', ')}
+                      </small>
+
+                      <div style={{ marginTop: 4, fontSize: 12, opacity: 0.8 }}>
+                        <strong>Item ID:</strong> {item.item_id || item.productId || 'N/A'}
+                      </div>
+                    </div>
+
+                    <button
+                      className="btn-secondary"
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openSellerDialogForItem(item);
+                      }}
+                      style={{ height: 34, whiteSpace: 'nowrap' }}
+                    >
+                      View Seller
+                    </button>
+                  </div>
                 </div>
+
                 <div className="order-item-price">
                   {new Intl.NumberFormat('en-US', { style: 'currency', currency: 'TZS' }).format(item.price || 0)}
                 </div>
               </div>
             ))}
           </div>
+
           <div className="order-card-actions">
             {ADMIN_NEXT_STATUS[order.status] && (
               <button className="btn-primary" onClick={handleAdvanceStatus}>
                 Mark as "{ADMIN_NEXT_STATUS[order.status]}"
               </button>
             )}
+
             {order.status !== 'Cancelled' && order.status !== 'Delivered' && (
               <button className="btn-danger" onClick={handleCancelOrder}>
                 Cancel Order
               </button>
             )}
+
             {(order.status === 'Delivered' || order.status === 'Cancelled') && (
               <button className="btn-danger" onClick={handleDeleteOrder} title="Delete this completed order">
                 Delete Order
@@ -195,6 +341,15 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
           </div>
         </div>
       )}
+
+      {/* ✅ Modal render */}
+      <SellerModal
+        open={sellerModalOpen}
+        onClose={() => setSellerModalOpen(false)}
+        loading={sellerModalLoading}
+        seller={sellerModalData}
+        error={sellerModalError}
+      />
     </div>
   );
 };
@@ -215,7 +370,6 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     const unsubscribe = onSnapshot(q, (snapshot) => {
       let fetchedOrders = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-      // Apply client-side search filtering
       if (searchTerm) {
         const term = searchTerm.toLowerCase();
         fetchedOrders = fetchedOrders.filter(order => {
@@ -226,25 +380,24 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
         });
       }
 
-      setOrders(fetchedOrders); // Set the (potentially filtered) list
+      setOrders(fetchedOrders);
 
-      // Prune selections to only currently visible orders
       setSelectedIds(prev => {
         const next = new Set();
         const visible = new Set(fetchedOrders.map(o => o.id));
         prev.forEach(id => { if (visible.has(id)) next.add(id); });
         return next;
       });
+
       setLoading(false);
     }, (error) => {
       console.error("Error fetching orders:", error);
       setLoading(false);
     });
-    
+
     return () => unsubscribe();
   }, [status, searchTerm, sortOption]);
 
-  // Keep the select-all checkbox indeterminate state in sync (must be before any early returns)
   useEffect(() => {
     if (!selectAllRef.current) return;
     const all = orders.length;
@@ -252,9 +405,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     selectAllRef.current.indeterminate = sel > 0 && sel < all;
   }, [orders.length, selectedIds.size]);
 
-  if (loading) {
-    return <div className="loading-state">Loading orders...</div>;
-  }
+  if (loading) return <div className="loading-state">Loading orders...</div>;
 
   if (orders.length === 0) {
     return (
@@ -265,13 +416,12 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     );
   }
 
-  // NEW: bulk delete for completed tabs
   const isCompletedTab = status === 'Delivered' || status === 'Cancelled';
+
   const handleBulkDeleteAll = async () => {
     if (!isCompletedTab) return;
     if (!window.confirm(`Delete all ${status} orders currently listed (${orders.length})? This cannot be undone.`)) return;
     try {
-      // Delete one by one to keep it simple and avoid batch size limits
       for (const o of orders) {
         await deleteDoc(doc(db, 'order_tracking', o.id));
       }
@@ -281,7 +431,6 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
     }
   };
 
-  // NEW: selection + delete selected
   const toggleSelect = (id, checked) => {
     setSelectedIds(prev => {
       const next = new Set(prev);
@@ -323,7 +472,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
               type="checkbox"
               ref={selectAllRef}
               checked={orders.length > 0 && selectedIds.size === orders.length}
-              onChange={(e) => {
+              onChange={() => {
                 if (selectedIds.size === orders.length) clearSelection(); else selectAllVisible();
               }}
               title="Select all"
@@ -335,6 +484,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
               <button className="btn-secondary" onClick={clearSelection}>Clear</button>
             )}
           </div>
+
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               className="btn-danger"
@@ -348,6 +498,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
             >
               Delete Selected
             </button>
+
             {isCompletedTab && (
               <button className="btn-danger" onClick={handleBulkDeleteAll}>
                 Delete All {status} ({orders.length})
@@ -356,6 +507,7 @@ const OrderListTab = ({ status, searchTerm, sortOption }) => {
           </div>
         </div>
       )}
+
       {orders.map(order => (
         <OrderCard
           key={order.id}
@@ -409,22 +561,20 @@ function ManageOrders() {
     const now = new Date();
     const startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - range.days + 1);
 
-    const q = query(
-      collection(db, 'order_tracking'),
-      where('createdAt', '>=', startDate)
-    );
+    const q = query(collection(db, 'order_tracking'), where('createdAt', '>=', startDate));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       let newTotalSales = 0;
       let newTotalOrders = 0;
+
       const newDailySales = Array(range.days).fill(0).map((_, i) => {
         const d = new Date(startDate);
         d.setDate(d.getDate() + i);
         return { date: d.toLocaleDateString('en-US', { weekday: 'short' }), sales: 0 };
       });
 
-      snapshot.docs.forEach(doc => {
-        const data = doc.data();
+      snapshot.docs.forEach(docSnap => {
+        const data = docSnap.data();
         if (data.status === 'Cancelled') return;
 
         const amount = data.amount || 0;
@@ -457,7 +607,6 @@ function ManageOrders() {
   }, [dateRange, fetchDashboardData]);
 
   const avgOrderValue = dashboardStats.totalOrders > 0 ? dashboardStats.totalSales / dashboardStats.totalOrders : 0;
-
   const moneyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'TZS', maximumFractionDigits: 0 });
 
   return (
@@ -469,10 +618,14 @@ function ManageOrders() {
       <div className="dashboard-section">
         <div className="dashboard-header">
           <h2>Dashboard</h2>
-          <select value={dateRange.label} onChange={(e) => setDateRange(DATE_RANGES.find(r => r.label === e.target.value))}>
+          <select
+            value={dateRange.label}
+            onChange={(e) => setDateRange(DATE_RANGES.find(r => r.label === e.target.value))}
+          >
             {DATE_RANGES.map(r => <option key={r.label} value={r.label}>{r.label}</option>)}
           </select>
         </div>
+
         <div className="stats-grid">
           <StatCard
             title="Total Sales"
@@ -503,6 +656,7 @@ function ManageOrders() {
             isLoading={loadingStats}
           />
         </div>
+
         <div className="sales-chart-container">
           <h3>Sales Over Time</h3>
           <ResponsiveContainer width="100%" height={250}>
@@ -535,9 +689,13 @@ function ManageOrders() {
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
+
           <div className="sort-control">
             <label>Sort by:</label>
-            <select value={sortOption.label} onChange={(e) => setSortOption(SORT_OPTIONS.find(o => o.label === e.target.value))}>
+            <select
+              value={sortOption.label}
+              onChange={(e) => setSortOption(SORT_OPTIONS.find(o => o.label === e.target.value))}
+            >
               {SORT_OPTIONS.map(opt => <option key={opt.label} value={opt.label}>{opt.label}</option>)}
             </select>
           </div>
