@@ -273,6 +273,12 @@ const OrderCard = ({ order, selectable = false, selected = false, onToggleSelect
             </p>
 
             <p><strong>Address:</strong> {`${order.address?.street || ''}, ${order.address?.city || ''}`}</p>
+
+             {/* Payment Type and Gift Note */}
+             <p><strong>Payment Type:</strong> {order.paymentType ? (order.paymentType === 'gift' ? 'Gift' : 'Normal') : 'N/A'}</p>
+             {order.gift_note && (
+               <p><strong>Gift Note:</strong> {order.gift_note}</p>
+             )}
           </div>
 
           <div className="detail-section">
